@@ -127,8 +127,8 @@ function play(kind,points=0){
     level.gain.value=.073;
     brush.connect(filter).connect(level).connect(master);brush.start(t);end=Math.max(end,length+.04);
    }else if(kind==='advance'||kind==='menu-click'){
-    tone(428,0,kind==='menu-click'?.045:.037,.065,'sine',307);
-    mechanical(.004,kind==='menu-click'?.030:.025,.026,1150);
+    tone(428,0,kind==='menu-click'?.053:.037,.065,'sine',307);
+    mechanical(.004,kind==='menu-click'?.036:.025,.026,1150);
    }else if(kind==='brake'||kind==='miss'){
     const full=kind==='brake';
     mechanical(0,full?.26:.10,full?.116:.052,full?1260:1540);tone(full?186:220,0,full?.105:.052,.15,'triangle',full?83:155);
