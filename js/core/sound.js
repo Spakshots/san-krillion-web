@@ -66,13 +66,16 @@ function play(kind,points=0){
   const voice=()=>{
    const now=audio.currentTime+.009,master=audio.createGain();
    const buttonCue=kind==='advance'||kind==='menu-click'||kind==='board-click'||kind==='menu-dismiss';
-   master.gain.value=(kind==='arrive'?.63:.62)*(buttonCue?1.2:1);
+   master.gain.value=(kind==='arrive'?.63:.62)*(buttonCue?1.8:1);
+   const trolleyOutput=kind==='arrive'||kind==='depart'?audio.createGain():null;
+   if(trolleyOutput){trolleyOutput.gain.value=.75;trolleyOutput.connect(audio.destination)}
+   const output=trolleyOutput||audio.destination;
    const positive=kind==='correct'||kind==='preview'||kind==='depart'||kind==='arrive';
    const guard=positive&&audio.createDynamicsCompressor?audio.createDynamicsCompressor():null;
    if(guard){
     guard.threshold.value=-14;guard.knee.value=9;guard.ratio.value=3;
-    guard.attack.value=.003;guard.release.value=.095;master.connect(guard).connect(audio.destination)
-   }else master.connect(audio.destination);
+    guard.attack.value=.003;guard.release.value=.095;master.connect(guard).connect(output)
+   }else master.connect(output);
    let end=0;
    function tone(hz,at,pk,len,type='sine',fall=0){
     const osc=audio.createOscillator(),g=audio.createGain(),t=now+at;
@@ -149,7 +152,7 @@ function play(kind,points=0){
     document.documentElement.dataset.bellSource='tuned';
    }
    document.documentElement.dataset.lastCue=kind==='correct'&&points===100?'san-krillion':kind;
-   setTimeout(()=>{master.disconnect();guard?.disconnect()},Math.ceil((end+.10)*1000));
+   setTimeout(()=>{master.disconnect();guard?.disconnect();trolleyOutput?.disconnect()},Math.ceil((end+.10)*1000));
   };
   if(audio.state==='running'){voice();return true}
   if(onDemand||kind!=='arrive')audio.resume().then(()=>{if(audio.state==='running')voice()}).catch(()=>{});
