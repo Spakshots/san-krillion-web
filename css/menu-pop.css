@@ -1,0 +1,9 @@
+
+/* The expanding press outline floats above the menu without blocking taps. */
+.sk-menu-pop,.sk-menu-pop[popover]{
+ position:fixed;inset:auto;z-index:1000;display:block;box-sizing:border-box;
+ margin:0;padding:0;min-width:0;min-height:0;max-width:none;max-height:none;
+ transform:translate(-50%,-50%);pointer-events:none;border:1px solid #fff0f2;
+ border-radius:999px;background:#f6a3b31f;box-shadow:0 0 11px #fa7b955c;
+}
+.sk-menu-pop::backdrop{background:transparent;pointer-events:none}
