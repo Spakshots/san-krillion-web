@@ -1005,7 +1005,7 @@ document.addEventListener('click',e=>{
  // Unlock audio inside the gesture. Wait for the action to play its own sound.
  const before=uiCueSerial;
  MesaSfx.arm();
- setTimeout(()=>{if(uiCueSerial===before)chime('advance')},0);
+ setTimeout(()=>{if(uiCueSerial===before)chime(target.matches('#menu,.home-view .scene-under button,#info [data-menu],#info .menu-options summary,#info .dialog-close')?'menu-click':'advance')},0);
 },true);
 document.querySelector('#mesa-world').addEventListener('san-door-open',()=>chime('door-slide'));
 const today=()=>M.cityDate(), label=d=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(d+'T12:00:00Z'));
@@ -1150,7 +1150,7 @@ function nextRound(focusInput=false){
 }
 const DEC14_PAVILION_ANSWERS=[{"names":["Ellen Ochoa Pavilion","Ochoa Pavilion","West Commons"],"points":72,"source":"https://president.sdsu.edu/task-force-groups/honorary-namings"},{"names":["Charles B. Bell Jr. Pavilion","Charles B. Bell Pavilion","Charles Bell Pavilion","Bell Pavilion","East Commons"],"points":76,"source":"https://president.sdsu.edu/task-force-groups/honorary-namings"}];
 function forQuestion(r,id){
- const q=checkedDepthQuestion(r,id)||scoredQuestion(bankFor(r).find(q=>q.id===id),r);
+ const q=SAN_GREEK_ALIASES.enrich(checkedDepthQuestion(r,id)||scoredQuestion(bankFor(r).find(q=>q.id===id),r));
  if(!q||r.mode==='practice'||r.day!=='2026-12-14'||id!=='campus2')return q;
  return {...q,a:[...q.a,...DEC14_PAVILION_ANSWERS]};
 }
@@ -1169,7 +1169,7 @@ const answerLabel=row=>row.answer||row.guess||'Answer accepted';
 function renderRound(focusInput=false){
  stop();suggestions=[];suggestionKey="";chosenSuggestion=0;const q=current(),s=state;if(!q)return finish();const r=s.rows[s.idx], z=M.distance(s.rows),willWait=s.reveal&&MesaWorld.isMoving(), modeName=s.mode==='daily'?'Daily route':s.mode==='archive'?'Archive route':s.mode==='replay'?'Daily replay':'Practice route', band=questionTier(q,r?.points||0);
  const prompt=`<section class="prompt-card" aria-labelledby="question">
- <h2 class="question" id="question">${html(q.q)}</h2><p class="hint" id="hint">${html(q.note)}</p></section>`;
+ <h2 class="question" id="question">${html(sanPlainPrompt(q.q,s))}</h2><p class="hint" id="hint">${html(q.note)}</p></section>`;
  const dock=`<div class="answer-dock"><form class="answer-form" id="guess-form">
  <div class="clock-dial" id="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="clock-progress" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="clock">${STOP_MS/1000}</span></div>
  <input id="guess" maxlength="140" aria-label="Your answer" aria-describedby="hint feedback" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Type an answer…">
@@ -1288,8 +1288,8 @@ function submit(){
  if(suggestions.length&&key===suggestionKey){inp.focus({preventScroll:true});return}
  const q=current(),a=M.match(q,v);
  // Any expansion or alternate label is a proposal, never an automatic score.
- if(a&&key===M.norm(a.names[0])){lock(a,'answer',v);return}
- clearCorrection();suggestions=a?[a]:M.suggest(q,v);suggestionKey=key;
+ if(a&&key===M.norm(a.names[0])&&!SAN_GREEK_ALIASES.symbolic(q,v)){lock(a,'answer',v);return}
+ clearCorrection();suggestions=a?[a]:SAN_GREEK_ALIASES.ambiguous(q,v)?[]:M.suggest(q,v);suggestionKey=key;
  if(suggestions.length){drawCorrection();inp.focus({preventScroll:true})}
  else {
   const feedback=$('#feedback');feedback.textContent='Not an answer';
@@ -1378,7 +1378,7 @@ function routeLog(r){
   return `<li style="--ink:${row.points?band.color:'#a5afc2'}">
    <details class="stop-entry" name="answer-stops" data-stop="${i}">
     <summary class="stop-summary"><span class="simple-log-number">${i+1}</span>
-     <span class="stop-copy"><span class="simple-log-question" title="${html(q?.q||place)}">${html(q?.q||place)}</span><span class="stop-guess">${html(picked)}</span></span>
+     <span class="stop-copy"><span class="simple-log-question" title="${html(sanPlainPrompt(q?.q||place,r))}">${html(sanPlainPrompt(q?.q||place,r))}</span><span class="stop-guess">${html(picked)}</span></span>
      <span class="simple-log-tier">${row.points?MesaEmblems.icon(band.points):''}${why}</span><strong class="stop-points">+${row.points}</strong></summary>
     <div class="score-disclosure-body"><div class="answer-explorer" data-explorer></div></div>
    </details>
