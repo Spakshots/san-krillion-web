@@ -1082,7 +1082,7 @@ function home(focus=true){
  <div class="title-shade" aria-hidden="true"></div>
  <div class="scene-title"><div class="scene-kicker">San Diego State edition</div><h1 class="selectable-wordmark">San Krillion</h1><p class="scene-description">Rarer answers take you farther.</p></div>
  <div class="scene-bottom"><form id="board-form" class="boarding"><button class="board-button${ready?' board-ready':''}" type="submit">${done?'View today’s score':pending?'Resume daily':'Begin Ride'}</button></form>
- <div class="scene-under"><button class="scene-how" data-go="practice">Unlimited practice</button><button class="scene-how" data-go="help">How to play</button><button class="scene-how arrival-replay" id="hear-trolley" type="button" aria-label="Hear trolley: replay the arrival with sound"><span aria-hidden="true">♪</span> Hear trolley</button></div>
+ <div class="scene-under"><button class="scene-how" data-go="choose-practice" aria-haspopup="dialog">Unlimited practice</button><button class="scene-how" data-go="help">How to play</button><button class="scene-how arrival-replay" id="hear-trolley" type="button" aria-label="Hear trolley: replay the arrival with sound"><span aria-hidden="true">♪</span> Hear trolley</button></div>
  <p class="scene-credits" id="rollover" data-day="${d}">New route at midnight Pacific.</p></div></section>`,'play',focus,true);
  if(intro)revealFirstArrival($('.title-screen'));
  $('#hear-trolley').addEventListener('click',e=>{
@@ -1121,16 +1121,36 @@ function choosePractice(ranked=false){
  ]);
  const available=availablePracticePacks(ranked?false:undefined);
  const preferred=available.includes(current)?current:available[0];
- const theme=i=>themes.has(i)?' · '+html(themes.get(i)):dateLabel(i)?' · '+label(dateLabel(i))+' · '+html(SAN_SPRINT.days[dateLabel(i)].theme):'';
- const options=available.map(i=>{
-  const record=currentRecord(i);
-  return `<option value="${i}" ${i===preferred?'selected':''}>Round ${i+1}${theme(i)}${record?' · '+M.score(record.rows)+' pts':''}</option>`;
+ const titleFor=i=>themes.get(i)||SAN_SPRINT.days[dateLabel(i)]?.theme||'';
+ const rides=available.map((i,index)=>{
+  const record=currentRecord(i),title=titleFor(i),date=dateLabel(i);
+  return `<li><button type="button" class="practice-round-choice" data-practice-round="${i}" tabindex="${index===0?0:-1}">
+   <span class="practice-round-copy"><strong>Round ${i+1}</strong>${title?`<span>${html(title)}</span>`:''}${date?`<small>${html(label(date))}</small>`:''}</span>
+   <span class="practice-round-tail">${record?`<span class="practice-round-score">${M.score(record.rows)} pts</span>`:i===preferred?'<span class="practice-round-next">Up next</span>':''}<span class="practice-round-arrow" aria-hidden="true">›</span></span>
+  </button></li>`;
  }).join('');
 
- info(ranked?'Choose a ranked classic practice round':'Choose a practice round',`<p>${available.length} fixed rounds, seven prompts each. You have 25 seconds per question. Everyone on a numbered round gets the same questions.</p>
- <form id="practice-select-form" class="rider-form"><label for="practice-select">Practice round</label><select id="practice-select">${options}</select><button class="btn primary">Start round</button></form>`);
- $('#practice-select-form').addEventListener('submit',e=>{e.preventDefault();const pick=Number($('#practice-select').value);dialog.close();start('practice',today(),pick,ranked?false:undefined)});
+ info(ranked?'Ranked practice rounds':'Practice rounds',`<section class="practice-picker" aria-labelledby="dialog-title"><p class="practice-picker-intro">${available.length} available rounds · 7 stops · 25 seconds per stop</p>
+ ${rides?`<ul class="practice-round-list" id="practice-round-list" aria-label="Available practice rounds">${rides}</ul>`:'<p>No practice rounds are available yet.</p>'}</section>`);
+ const list=$('#practice-round-list');
+ if(!list)return;
+ list.addEventListener('click',e=>{
+  const target=e.target.closest('button[data-practice-round]');
+  if(!target||!list.contains(target))return;
+  const pick=Number(target.dataset.practiceRound);
+  if(!practiceDateUnlocked(pick)||!livePracticeRoute(pick,undefined,ranked?false:undefined))return;
+  dialog.close();start('practice',today(),pick,ranked?false:undefined);
+ });
+ list.addEventListener('keydown',e=>{
+  if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+  const buttons=[...list.querySelectorAll('button[data-practice-round]')],at=buttons.indexOf(e.target);
+  if(at<0)return;
+  e.preventDefault();
+  const next=e.key==='Home'?0:e.key==='End'?buttons.length-1:Math.min(buttons.length-1,Math.max(0,at+(e.key==='ArrowDown'?1:-1)));
+  buttons[at].tabIndex=-1;buttons[next].tabIndex=0;buttons[next].focus();
+ });
 }
+
 const validRider=value=>/^[A-Za-z0-9][A-Za-z0-9 _-]{1,38}[A-Za-z0-9]$/.test(value);
 function start(mode,day=today(),pick,facultyPreference){
  if(mode!=='replay'&&!(mode==='daily'&&db.results[day])&&!validRider(prefs.rider||'')){
