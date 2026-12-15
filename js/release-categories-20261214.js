@@ -1501,13 +1501,17 @@ function routeLog(r){
   </li>`
  }).join('')}</ol>`
 }
-const explorerTierLabel=band=>band.name;
+const displayTierGroups=tiers=>tiers.filter(t=>t.points!==15).map(t=>{
+ const values=t.points===20&&tiers.some(b=>b.points===15)?[15,20]:[t.points];
+ return {...t,values,pointsLabel:values.join(' or ')};
+});
 function mountAnswerExplorer(details,q){
  const panel=details.querySelector('[data-explorer]');
  if(!panel||panel.dataset.ready)return;
  panel.dataset.ready='1';
  if(!q){panel.textContent='No answer list is available for this older stop.';return}
  const {browse,counts,pageSize}=SanAnswerExplorer,totals=counts(q);
+ const groups=displayTierGroups(q.sprint?SAN_SPRINT.tiers:M.TIERS);
  let tier=0,limit=pageSize;
  const label='Search answers at stop '+(Number(details.dataset.stop)+1);
  const sources=[...new Set([q.src,...(q.extraSources||[])])].filter(url=>typeof url==='string'&&url.startsWith('https://'));
@@ -1530,16 +1534,16 @@ function mountAnswerExplorer(details,q){
   if(host==='admissions.sdsu.edu')return 'SDSU admissions';
   return host
  }
- panel.innerHTML=`<div class="answer-categories" role="group" aria-label="Filter answers by points"><button type="button" data-tier="0" aria-pressed="true">All <span>${q.a.length}</span></button>${(q.sprint?SAN_SPRINT.tiers:M.TIERS).slice().reverse().map(b=>`<button type="button" data-tier="${b.points}" aria-pressed="false" ${totals.get(b.points)?'':'disabled'} style="--answer-ink:${b.color}" title="${b.points} points each">${explorerTierLabel(b,q)} <span>${totals.get(b.points)||0}</span></button>`).join('')}</div>
+ panel.innerHTML=`<div class="answer-categories" role="group" aria-label="Filter answers by points"><button type="button" data-tier="0" aria-pressed="true">All <span>${q.a.length}</span></button>${groups.slice().reverse().map(b=>{const n=b.values.reduce((sum,p)=>sum+(totals.get(p)||0),0);return `<button type="button" data-tier="${b.points}" aria-pressed="false" ${n?'':'disabled'} style="--answer-ink:${b.color}" title="${b.pointsLabel} points">${b.name} <span>${n}</span></button>`}).join('')}</div>
   <input type="search" class="answer-search" placeholder="Search answers…" aria-label="${label}" autocomplete="off">
   <p class="answer-count" role="status"></p><ul class="explorer-list" aria-label="Accepted answers"></ul>
   <button type="button" class="linklike explorer-more" hidden>Show more</button>
   ${sources.length?`<details class="explorer-sources"><summary>Sources</summary><div class="score-disclosure-body"><div>${sources.map(url=>`<a href="${html(url)}" target="_blank" rel="noopener">${html(sourceName(url))}</a>`).join('')}</div></div></details>`:''}`;
  const field=panel.querySelector('input'),list=panel.querySelector('.explorer-list'),msg=panel.querySelector('.answer-count'),more=panel.querySelector('.explorer-more');
  function draw(){
-  const found=browse(q,tier,field.value,limit);
-  const category=tier?explorerTierLabel(questionTier(q,tier),q):'';
-  msg.textContent=(found.total===0?'No matching answers':found.total<=limit?`${found.total} accepted answer${found.total===1?'':'s'}`:`Showing ${found.rows.length} of ${found.total} answers`)+(category&&found.total?' · '+category+' · +'+tier+' each':'');
+  const category=groups.find(b=>b.points===tier);
+  const found=browse(q,category?.values||0,field.value,limit);
+  msg.textContent=(found.total===0?'No matching answers':found.total<=limit?`${found.total} accepted answer${found.total===1?'':'s'}`:`Showing ${found.rows.length} of ${found.total} answers`)+(category&&found.total?' · '+category.name+' · '+category.pointsLabel+' pts':'');
   list.innerHTML=found.rows.map(x=>`<li style="--answer-ink:${x.band.color}"><span>${html(x.name)}${x.note?`<small>${html(x.note)}${x.archive?' · 2020–21 catalog':''}</small>`:''}</span><strong>+${x.band.points}<span class="visually-hidden"> points</span></strong></li>`).join('');
   more.hidden=found.total<=limit;
  }
@@ -1672,7 +1676,7 @@ dialog.addEventListener('close',()=>{backdropPress=false;
 });
 function rarityGuide(){
  const date=today(),tiers=SAN_SPRINT.days[date]?SAN_SPRINT.tiers:M.TIERS;
- return '<ol class="rarity-guide">'+tiers.map(t=>`<li style="--band:${t.color}"><span class="guide-tier">${MesaEmblems.icon(t.points)}${t.name}</span><strong>${t.points} pts</strong><small>${M.rideDistance(t.points)} m</small></li>`).join('')+'</ol>'}
+ return '<ol class="rarity-guide">'+displayTierGroups(tiers).map(t=>`<li style="--band:${t.color}"><span class="guide-tier">${MesaEmblems.icon(t.points)}${t.name}</span><strong>${t.pointsLabel} pts</strong><small>${t.values.map(M.rideDistance).join(' or ')} m</small></li>`).join('')+'</ol>'}
 function info(title,body){$('#dialog-title').textContent=title;$('#dialog-body').innerHTML=body;if(!dialog.open)dialog.showModal();else $('#dialog-title').focus()}
 function showMenu(openOptions=false){
  info('Menu',`<nav class="menu-list" aria-label="Game menu">

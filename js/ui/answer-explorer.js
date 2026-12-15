@@ -10,7 +10,8 @@ function browse(question,tier,query,limit=pageSize){
    .sort((a,b)=>b.band.points-a.band.points||a.name.localeCompare(b.name,'en',{numeric:true}));
   cache.set(question,catalog)
  }
- const hits=catalog.filter(a=>(!tier||a.band.points===tier)&&(!term||a.terms.some(n=>n.includes(term))));
+ const scores=Array.isArray(tier)?new Set(tier):tier?new Set([tier]):null;
+ const hits=catalog.filter(a=>(!scores||scores.has(a.band.points))&&(!term||a.terms.some(n=>n.includes(term))));
  return {rows:hits.slice(0,limit),total:hits.length};
 }
 function counts(question){
