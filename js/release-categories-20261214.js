@@ -1101,6 +1101,10 @@ function practiceDateUnlocked(index,day=M.cityDate()){
  const date=practiceRoundDate(index);
  return !date||date<day;
 }
+function pastReplayTicket(day){
+ const saved=db.replayResults?.[day]||db.archiveResults?.[day];
+ return saved?.rows?.length===7?saved:null;
+}
 function pastDailyDates(day=M.cityDate()){
  const dates=[];
  for(let date=M.shift(day,-1);date>=EPOCH;date=M.shift(date,-1))dates.push(date);
@@ -1142,10 +1146,10 @@ function choosePractice(ranked=false){
   </button></li>`;
  }).join('');
  const past=dates.map((day,index)=>{
-  const themed=SAN_SPRINT.days[day]?.theme;
-  return `<li><button type="button" class="practice-round-choice" data-practice-day="${day}" tabindex="${index===0?0:-1}">
+  const themed=SAN_SPRINT.days[day]?.theme,record=pastReplayTicket(day);
+  return `<li><button type="button" class="practice-round-choice" data-practice-day="${day}" tabindex="${index===0?0:-1}"${record?' aria-label="View score for '+html(practiceDateText(day))+': '+M.score(record.rows)+' points"':''}>
    <span class="practice-round-copy"><strong>${html(practiceDateText(day))}</strong>${themed?`<span>${html(themed)}</span>`:''}</span>
-   <span class="practice-round-tail"><span class="practice-round-next">Replay</span><span class="practice-round-arrow" aria-hidden="true">›</span></span>
+   <span class="practice-round-tail">${record?`<span class="practice-round-score">${M.score(record.rows)} pts</span>`:'<span class="practice-round-next">Replay</span>'}<span class="practice-round-arrow" aria-hidden="true">›</span></span>
   </button></li>`;
  }).join('');
  info(ranked?'Ranked practice rounds':'Practice rounds',`<section class="practice-picker" aria-labelledby="dialog-title"><p class="practice-picker-intro">7 stops · 25 seconds per stop</p>
@@ -1179,7 +1183,12 @@ function choosePractice(ranked=false){
 
 const validRider=value=>/^[A-Za-z0-9][A-Za-z0-9 _-]{1,38}[A-Za-z0-9]$/.test(value);
 function start(mode,day=today(),pick,facultyPreference){
- if(mode!=='replay'&&!(mode==='daily'&&db.results[day])&&!validRider(prefs.rider||'')){
+ if(mode==='replay'){
+  if(!pastDailyDates().includes(day))return home();
+  const record=pastReplayTicket(day);
+  if(record){chime('advance');result={...record,mode:'replay',day};showResults();return}
+ }
+ if(!(mode==='daily'&&db.results[day])&&!validRider(prefs.rider||'')){
   editRider(()=>start(mode,day,pick,facultyPreference));return
  }
  if(prefs.sound)MesaSfx.arm();stop();if(mode==='daily'&&db.results[day]){chime('advance');result={...db.results[day],tiered:!!db.results[day].tiered,mode,day};showResults();return}
@@ -1377,11 +1386,12 @@ function finish(){
  stop();result={mode:state.mode,day:state.day,pack:state.pack,rows:state.rows.slice(),tiered:true,timedPractice:state.mode==='practice',edition:state.edition,rarityEdition:state.rarityEdition};
  if(state.mode==='daily'){db.results[state.day]={rows:result.rows,tiered:true,rarityEdition:state.rarityEdition};db.pending=null}
  else if(state.mode==='practice'){const key=state.edition===SAN_CATEGORY_PRACTICE_EDITION?'practiceBetaCategoryResults':state.edition===SAN_FACULTY_PRACTICE_EDITION?'practiceBetaFacultyResults':state.edition===SAN_BETA_PRACTICE_EDITION?'practiceBetaHousingResults':state.edition===SAN_SPRINT_EDITION?'practiceBalanceResults':state.edition>=SAN_RARITY_PRACTICE?'practiceRarityResults':state.edition===4?'practiceRefreshResults':'practiceDepthResults';db[key]??={};db[key][state.pack]=result}
+ else if(state.mode==='replay'){db.replayResults??={};result=db.replayResults[state.day]??=result;}
  else if(state.mode==='archive'&&!db.results[state.day]){db.archiveResults??={};db.archiveResults[state.day]=result}
  queueScore(result);save();showResults()
 }
 function roundKey(r){
- if(!r?.tiered||r.rows?.length!==7||r.mode==='replay')return null;
+ if(!r?.tiered||r.rows?.length!==7)return null;
  if(r.mode==='practice'&&[9,10].includes(r.edition))return null; // Keep beta faculty practice local until a fresh ranking namespace is enabled.
  if(r.mode==='practice')return Number.isInteger(r.pack)?'practice-'+(r.edition>=3?'v'+r.edition+'-':r.timedPractice?'v2-':'v1-')+(r.pack+1):null;
  return r.day&&[2,3,4,5].includes(r.rarityEdition)?'daily-v'+r.rarityEdition+'-'+r.day:r.day||null;
@@ -1393,7 +1403,7 @@ const scoreRequests=new Map();
 function queueScore(r){
  const round=roundKey(r);
  // The ticket and local save must work even when leaderboard publishing is unavailable.
- if(!round||r.mode==='replay'||!globalThis.isSecureContext)return;
+ if(!round||!globalThis.isSecureContext)return;
  let token='';
  try{
   if(localStorage.getItem(sharedKey(round)))return;
@@ -1568,7 +1578,7 @@ async function renderComparison(r,score){
   if(summary)summary.textContent=d.rank?(d.recorded===score?'Leaderboard · #':'Leaderboard · First ride #')+d.rank:'Leaderboard';
   if(note)note.textContent=waiting&&!submission?'Your score will sync when you reconnect.':d.rank?
    (d.recorded===score?'Your rank: ':`First ride: ${d.recorded} pts · `)+`#${d.rank} of ${d.total} riders`:
-   'Top scores for this exact round';
+   `Top scores for this date · ${d.total} rider${d.total===1?'':'s'}`;
   const list=$('#leaderboard-scores');
   if(list)list.innerHTML=d.top?.length?d.top.map(x=>`<li${x.yours?' class="your-rank"':''}><span>#${x.rank}</span><span>${html(x.name)}${x.yours?' · You':''}</span><strong>${x.score} pts</strong></li>`).join(''):'<li>No scores posted yet.</li>';
  }catch{
@@ -1578,8 +1588,8 @@ async function renderComparison(r,score){
  }
 }
 function archive(){
- stop();const d=today(),days=[...new Set([...Array.from({length:14},(_,i)=>M.shift(d,-1-i)),...Object.keys(db.results),...Object.keys(db.archiveResults||{})])].filter(x=>x>=EPOCH&&x<d).sort().reverse();
- mount(`<section class="page"><div class="eyebrow">Past tickets</div><h1 class="pageheading">Route archive.</h1><p>Revisit the last 14 daily routes and older tickets saved on this browser. Archive games don’t change your streak.</p><div class="panel"><ul class="archive-list">${days.length?days.map(x=>`<li><div><b>Route ${String(M.number(x)).padStart(2,'0')}</b><div class="caption">${label(x)}${db.results[x]?' · '+M.score(db.results[x].rows)+' pts':''}</div></div><button class="btn" data-go="past" data-day="${x}">${(db.results[x]||db.archiveResults?.[x])?'Review':'Play route'}</button></li>`).join(''):'<li>Past routes will appear here after the first daily resets.</li>'}</ul><button class="linklike" data-go="daily">Go to today’s route</button></div></section>`,'archive')
+ stop();const d=today(),days=[...new Set([...Array.from({length:14},(_,i)=>M.shift(d,-1-i)),...Object.keys(db.results),...Object.keys(db.archiveResults||{}),...Object.keys(db.replayResults||{})])].filter(x=>x>=EPOCH&&x<d).sort().reverse();
+ mount(`<section class="page"><div class="eyebrow">Past tickets</div><h1 class="pageheading">Route archive.</h1><p>Revisit the last 14 daily routes and older tickets saved on this browser. Archive games don’t change your streak.</p><div class="panel"><ul class="archive-list">${days.length?days.map(x=>`<li><div><b>Route ${String(M.number(x)).padStart(2,'0')}</b><div class="caption">${label(x)}${db.results[x]?' · '+M.score(db.results[x].rows)+' pts':''}</div></div><button class="btn" data-go="past" data-day="${x}">${(db.results[x]||pastReplayTicket(x))?'Review':'Play route'}</button></li>`).join(''):'<li>Past routes will appear here after the first daily resets.</li>'}</ul><button class="linklike" data-go="daily">Go to today’s route</button></div></section>`,'archive')
 }
 function stats(){
  stop();const dates=Object.keys(db.results).sort().reverse(),best=Math.max(0,...dates.map(d=>M.score(db.results[d].rows)));
@@ -1640,7 +1650,7 @@ $('#dialog-body').addEventListener('click',e=>{
  if(key==='rider'){editRider();return}if(key==='help'||key==='sources'){go(key);return}
  dialog.close();go(key)
 });
-$('#help').onclick=()=>info('How to play','<p><strong>Think obscure, not incorrect.</strong> Each of seven prompts has a list of valid answers. A more obscure answer earns more points and sends the trolley farther from Hepner Hall. Each point moves you 5 meters on the same track.</p><ol><li>You have 25 seconds per stop in every mode.</li><li>Type one answer and lock it in. A wrong guess doesn’t deduct time. Retry while the round clock runs. Press Enter again to use a highlighted spelling suggestion, or keep typing.</li><li>Unlimited practice has ' + availablePracticePacks().length + ' standalone seven-question rounds. Past daily rides unlock as unranked replays once their daily ride is over. Expanded practice and older practice tickets are ranked separately. The daily picks seven distinct categories including professors. Everyone gets the same daily lineup; practice can shuffle the order. Scorecards compare the same round across all time. Your public username and score post automatically. Guesses stay on this browser. Only the first score for a round on this browser counts. Open a stop on your finished ticket to browse the answers and point values.</li></ol><p>Rarer answers move you farther. These are the six ticket ranks:</p>'+rarityGuide());
+$('#help').onclick=()=>info('How to play','<p><strong>Think obscure, not incorrect.</strong> Each of seven prompts has a list of valid answers. A more obscure answer earns more points and sends the trolley farther from Hepner Hall. Each point moves you 5 meters on the same track.</p><ol><li>You have 25 seconds per stop in every mode.</li><li>Type one answer and lock it in. A wrong guess doesn’t deduct time. Retry while the round clock runs. Press Enter again to use a highlighted spelling suggestion, or keep typing.</li><li>Unlimited practice has ' + availablePracticePacks().length + ' standalone seven-question rounds. Past daily rides unlock after midnight. Your replay compares with riders from that date. You can finish one replay per date on this browser. Expanded practice and older practice tickets are ranked separately. The daily picks seven distinct categories including professors. Everyone gets the same daily lineup; practice can shuffle the order. Scorecards compare the same round across all time. Your public username and score post automatically. Guesses stay on this browser. Only the first score for a round on this browser counts. Open a stop on your finished ticket to browse the answers and point values.</li></ol><p>Rarer answers move you farther. These are the six ticket ranks:</p>'+rarityGuide());
 $('#sources').onclick=()=>info('Sources & scoring','<p>San Krillion is a fan-made game. Rarity points are editorial estimates, not player percentages. Only answers in the curated lists are scored. Common abbreviations and accents are accepted. Near-miss spellings get a confirmation choice. The Mesa Line is an imagined trolley route through San Diego. <a href="./assets/audio/CREDITS.txt" target="_blank" rel="noopener">Sound credit</a>.</p><ul><li><a href="https://caa.sdsu.edu/curriculum/university-catalog" target="_blank" rel="noopener">SDSU University Catalog</a></li><li><a href="https://as.sdsu.edu/union/pdfs/UnionFloorPlans.pdf" target="_blank" rel="noopener">Aztec Student Union floor plans</a></li><li><a href="'+S.map+'" target="_blank" rel="noopener">SDSU Campus Directory</a></li><li><a href="'+S.places+'" target="_blank" rel="noopener">SDSU campus landmarks</a></li><li><a href="'+S.halls+'" target="_blank" rel="noopener">SDSU housing communities</a></li><li><a href="'+S.sports+'" target="_blank" rel="noopener">SDSU athletics facilities</a></li><li><a href="https://goaztecs.com/sports/hall-of-fame/roster" target="_blank" rel="noopener">Aztec Hall of Fame</a></li><li><a href="https://www.sandiegosigmachi.org/about/honors-distinctions" target="_blank" rel="noopener">Sigma Chi alumni honors</a>, <a href="https://kappadelta.org/press-releases/kappa-delta-sorority-hosts-open-house-showcase-renovated-national-headquarters-and-museum/" target="_blank" rel="noopener">Kappa Delta honorees</a>, <a href="https://www.gammaphibeta.org/gpb/5f165ad7-3f06-4276-a8b0-7efa48343bab/Carnation-and-Honor-Roll" target="_blank" rel="noopener">Gamma Phi Beta honorees</a></li><li><a href="'+S.trolley+'" target="_blank" rel="noopener">SDSU Green Line guide</a></li></ul>');
 async function share(){
  const text=M.summary(result.day,result.rows)+(prefs.call?'\nRider: '+prefs.call:'')+'\n'+location.origin+location.pathname;
@@ -1654,7 +1664,7 @@ function go(id,day){
  case'daylight':return info('San Diego daylight','<p>The route follows daylight at SDSU, regardless of your device’s time zone. The warm twilight backdrop appears at dawn and dusk. Right now: <strong>'+(Mesa.sunAngle(new Date())>=-.833?'day':'night')+'</strong>.</p>');
  case'home':return home();case'daily':return start('daily');case'practice':return start('practice',today(),day===undefined?undefined:Number(day));case'replay':return start('replay',result?.day||today());
  case'choose-practice':return choosePractice();case'ranked-practice':return choosePractice(true);
- case'ranked-practice-next':return start('practice',today(),day===undefined?undefined:Number(day),false);case'archive':return archive();case'stats':return stats();case'past':if(db.results[day]||db.archiveResults?.[day]){result={...(db.results[day]||db.archiveResults[day]),mode:'archive',day};return showResults()}return start('archive',day);
+ case'ranked-practice-next':return start('practice',today(),day===undefined?undefined:Number(day),false);case'archive':return archive();case'stats':return stats();case'past':if(db.results[day]){result={...db.results[day],mode:'archive',day};return showResults()}return start('replay',day);
  case'beta-category-ticket':if(db.practiceBetaCategoryResults?.[day]){result={...db.practiceBetaCategoryResults[day],mode:'practice',pack:Number(day),edition:SAN_CATEGORY_PRACTICE_EDITION,timedPractice:true};return showResults()}return stats();
  case'beta-faculty-ticket':if(db.practiceBetaFacultyResults?.[day]){result={...db.practiceBetaFacultyResults[day],mode:'practice',pack:Number(day),edition:SAN_FACULTY_PRACTICE_EDITION,timedPractice:true};return showResults()}return stats();
  case'beta-housing-ticket':if(db.practiceBetaHousingResults?.[day]){result={...db.practiceBetaHousingResults[day],mode:'practice',pack:Number(day),edition:SAN_BETA_PRACTICE_EDITION,timedPractice:true};return showResults()}return stats();
