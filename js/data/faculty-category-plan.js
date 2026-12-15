@@ -13,10 +13,10 @@ const SDSU_HOUSE_QUESTIONS=(()=>{
    for(const n of [...r,r[0]+' House']){const k=Mesa.norm(n);if(k&&!known.has(k)){known.add(k);names.push(n)}}
    const points=r[0]===gold?100:index<3?30:index<6?60:85;
    return {names,points,rarity:SAN_SPRINT.tier(points).name,source:directory.source};
-  });
+  }).filter(entry=>entry.names[0]!=='Phi Delta Theta'); // SDSU Judicial Reports: recognition suspended through May 31, 2030.
   return {id:'sdsu-recognized-house-'+kind,q:'Name a '+kind+' with a chapter house recognized by SDSU.',
-   tag:'Campus Life',note:'Name the chapter, not its address. Only university-recognized facilities count.',
-   src:directory.source,extraSources:[],sprint:true,a};
+   tag:'Campus Life',note:'Name the chapter, not its address. Only currently recognized chapters in SDSU’s facilities directory count.',
+   src:directory.source,extraSources:['https://sacd.sdsu.edu/student-life-leadership/fraternity-and-sorority-life/reports/judicial-reports'],sprint:true,a};
  });
 })();
 /* Public SDSU tenure-track / tenured directory and official teaching awards.
