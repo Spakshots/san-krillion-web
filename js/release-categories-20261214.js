@@ -1052,7 +1052,8 @@ document.addEventListener('click',e=>{
  // Unlock audio inside the gesture. Wait for the action to play its own sound.
  const before=uiCueSerial;
  MesaSfx.arm();
- setTimeout(()=>{if(uiCueSerial===before)chime('menu-click')},0);
+ const fallbackCue=target.matches('#board-form .board-button')?'board-click':'menu-click';
+ setTimeout(()=>{if(uiCueSerial===before)chime(fallbackCue)},0);
 },true);
 document.querySelector('#mesa-world').addEventListener('san-door-open',()=>chime('door-slide'));
 const today=()=>M.cityDate(), label=d=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(d+'T12:00:00Z'));
