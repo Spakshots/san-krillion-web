@@ -1017,6 +1017,13 @@ function dec15Question(id){
    byName.set(key,{names:[name],points:20,source});
   }
   const a=[...byName.values()];
+  const recognized=new Set(a.flatMap(r=>r.names.map(Mesa.norm)));
+  for(const [names,source] of SAN_DEC15_FACULTY_ADDITIONS){
+   if(recognized.has(Mesa.norm(names[0])))continue;
+   const available=names.filter(n=>!recognized.has(Mesa.norm(n)));
+   for(const n of available)recognized.add(Mesa.norm(n));
+   a.push({names:available,points:30,source});
+  }
   q={...base,id,q:'Name any SDSU professor or lecturer.',a,
    note:'Faculty from any SDSU department count. The bank uses official SDSU faculty and department directories.'};
  }else if(id==='sprint-nearby-dining'){
