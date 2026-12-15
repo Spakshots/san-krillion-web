@@ -6,7 +6,7 @@ const old=[...BANK_V3,...SAN_WEEK_NEW],byId=new Map(old.map(q=>[q.id,q])),pools=
 const norm=Mesa.norm;
 const editorialGuess=new Set('Hepner Hall;Love Library;Aztec Student Union;Montezuma Hall;Conrad Prebys Aztec Student Union;Metzli;Viejas Arena;Snapdragon Stadium;Linda Vista;Panda Express;Starbucks;The Halal Shack;Jamal’s Chicken;Big City Bagels Cafe;Texcoco;Chapultepec;Zura Hall;Lacrosse;Ultimate Frisbee;Cheerleading;Marshall Faulk;Kawhi Leonard;Tony Gwynn;Donnel Pumphrey;Rashaad Penny;College Avenue;Montezuma Road;Old Town Transit Center;SDSU Transit Center;Balboa Park;Pacific Beach;Ocean Beach;Calculus I;Introductory Psychology;Psychology;Computer Science;Business Administration;Aerospace Engineering;African Studies;Alpha Phi;Sigma Chi'.split(';').map(norm));
 const traps=new Set('Metzli;Montezuma Hall;Aztec Student Union;Conrad Prebys Aztec Student Union;Linda Vista;Texcoco;The Halal Shack;Jamal’s Chicken;Big City Bagels Cafe;Ultimate Frisbee;Cheerleading;Donnel Pumphrey;Rashaad Penny;Montezuma Road;SDSU Transit Center;Calculus for the Life Sciences;Aerospace Engineering'.split(';').map(norm));
-const pointNames={10:'Plankton',15:'Too Clever',30:'Schooler',60:'Rare',85:'Deep Cut',100:'One in a Krillion'};
+const pointNames={10:'High Schooler',15:'Too Clever',20:'Freshman',30:'Sophomore',60:'Junior',85:'Senior',100:'1 in San Krillion'};
 const tiers=Object.entries(pointNames).map(([n,name])=>({...Mesa.badge(+n===15?20:+n),name,points:+n}));
 const tier=n=>tiers.find(x=>x.points===n)||Mesa.badge(n);
 const hash=s=>{let n=2166136261;for(const c of s)n=Math.imul(n^c.codePointAt(0),16777619);return n>>>0};

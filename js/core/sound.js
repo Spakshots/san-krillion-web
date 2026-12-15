@@ -131,8 +131,8 @@ function play(kind,points=0){
     tone(364,0,.046,.080,'sine',234);
     tone(642,.008,.011,.044,'sine',425);
    }else if(kind==='advance'||kind==='menu-click'){
-    tone(428,0,kind==='menu-click'?.069:.037,.065,'sine',307);
-    mechanical(.004,kind==='menu-click'?.047:.025,.026,1150);
+    tone(428,0,kind==='menu-click'?.107:.037,.065,'sine',307);
+    mechanical(.004,kind==='menu-click'?.073:.025,.026,1150);
    }else if(kind==='brake'||kind==='miss'){
     const full=kind==='brake';
     mechanical(0,full?.26:.10,full?.116:.052,full?1260:1540);tone(full?186:220,0,full?.105:.052,.15,'triangle',full?83:155);

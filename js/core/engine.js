@@ -56,7 +56,7 @@ const TIERS=[
  {name:'Sophomore',points:30,color:'#85e1f5',symbol:'🟦'},
  {name:'Junior',points:60,color:'#cab0ff',symbol:'🟪'},
  {name:'Senior',points:85,color:'#f49bbf',symbol:'🟥'},
- {name:'San Krillion',points:100,color:'#ffcf62',symbol:'🟨'}
+ {name:'1 in San Krillion',points:100,color:'#ffcf62',symbol:'🟨'}
 ];
 function rarity(raw){return TIERS[raw>=100?5:raw>=80?4:raw>=65?3:raw>=45?2:raw>=25?1:0]}
 function badge(points){if(!points)return {name:'No travel',points:0,color:'#f0b19e',symbol:'▫️'};return TIERS.find(x=>x.points===points)||rarity(points)}

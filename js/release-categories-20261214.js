@@ -984,8 +984,54 @@ for(const [id,q,tag,note,sprint,src,extraSources,sources,rows] of SAN_DAILY_DEPT
  }
  for(const [names,points,source] of rows)question.a.push(source?{names,points,source}:{names,points});
 }
+const DEC15_QUESTION_FIX='2026-12-15';
+const DEC15_DUTCH_BROS={
+ names:['Dutch Bros Coffee','Dutch Bros','Dutch Brothers','Dutch Bro’s'],
+ points:20,source:'https://www.dutchbros.com/locations/ca/el-cajon',
+ note:'Dutch Bros serves the wider SDSU area, and a College Area location was announced.'
+};
+const dec15Questions=new Map();
+function dec15Question(id){
+ if(dec15Questions.has(id))return dec15Questions.get(id);
+ let q;
+ if(id==='dec15-any-sdsu-professor'){
+  const base=WEEK_BANK.find(q=>q.id==='beta-faculty-0');
+  const byName=new Map(base.a.map(a=>[Mesa.norm(a.names[0]),a]));
+  const existing=new Set(base.a.flatMap(a=>a.names.map(Mesa.norm)));
+  for(const entry of VERIFIED_DAILY_BANK.values()){
+   if(!entry.id.startsWith('daily-depth-faculty-'))continue;
+   for(const a of entry.a){
+    const key=Mesa.norm(a.names[0]);
+    if(!key||existing.has(key)||byName.has(key))continue;
+    byName.set(key,{...a,names:[a.names[0]],points:30});
+   }
+  }
+  const lecturerSources=[
+   ['https://politicalscience.sdsu.edu/people','Jesús Ayala-Candia|Mytili Bala|Grace Cheng|Luca Dal Pubel|Yvonne Gastelum|James W. Ingram III|John E. Mercurio|James Murren|Santiago Orozco Casas|James Samstad|Matthew Schneider'],
+   ['https://ais.sdsu.edu/faculty','Jacob Alvarado Waipuk|Christopher Alvarado Waipuk|Ethan Banegas|Caleigh Cornell|Michael Leonard Cox|Mark Freeland|Desmond Hassing|Kellen M. Hernandez|Linda Locklear|Devon Lee Lomayesva|Cassady Lynch|Diana Ortiz|Caitlyn Thompson'],
+   ['https://sociology.sdsu.edu/faculty-and-staff','José Briceño|Luciano N. Cruz|Daniel Davis|Daisy Gomez-Fuentes|Charlene Holkenbrink-Monk|Rachael Horn Langford|Kristopher Kohler|Matthew Rowe|Piero Weiss|Amy Wong']
+  ];
+  for(const [source,list] of lecturerSources)for(const name of list.split('|')){
+   const key=Mesa.norm(name);
+   if(existing.has(key)||byName.has(key))continue;
+   byName.set(key,{names:[name],points:20,source});
+  }
+  const a=[...byName.values()];
+  q={...base,id,q:'Name any SDSU professor or lecturer.',a,
+   note:'Faculty from any SDSU department count. The bank uses official SDSU faculty and department directories.'};
+ }else if(id==='sprint-nearby-dining'){
+  const base=scoredQuestion(WEEK_BANK.find(q=>q.id===id),{mode:'daily',day:DEC15_QUESTION_FIX,rarityEdition:5});
+  if(!base)return undefined;
+  const aliases=new Set(DEC15_DUTCH_BROS.names.map(Mesa.norm));
+  const a=base.a.some(a=>a.names.some(n=>aliases.has(Mesa.norm(n))))?base.a:[...base.a,DEC15_DUTCH_BROS];
+  q={...base,q:'Name an off-campus place to get food or a drink near SDSU.',a};
+ }
+ if(q)dec15Questions.set(id,q);
+ return q;
+}
 function checkedDepthQuestion(r,id){
  if(r.mode==='practice'||r.rarityEdition!==SAN_DAILY_DEPTH_EDITION)return undefined;
+ if(r.day===DEC15_QUESTION_FIX){const q=dec15Question(id);if(q)return q;}
  return VERIFIED_DAILY_BANK.get(id)||scoredQuestion(WEEK_BANK.find(q=>q.id===id),{...r,rarityEdition:5});
 }
 const bankFor=r=>r.mode==='practice'?(r.edition>=4?WEEK_BANK:r.edition===3?BANK_V3:BANK):(r.day>=DEPTH_DAY?WEEK_BANK:BANK);
@@ -1192,6 +1238,11 @@ function start(mode,day=today(),pick,facultyPreference){
   editRider(()=>start(mode,day,pick,facultyPreference));return
  }
  if(prefs.sound)MesaSfx.arm();stop();if(mode==='daily'&&db.results[day]){chime('advance');result={...db.results[day],tiered:!!db.results[day].tiered,mode,day};showResults();return}
+ // Reset only unfinished copies of the replaced launch lineup. Completed tickets,
+ // pending score submissions and date-keyed leaderboards remain untouched.
+ if(mode==='daily'&&day===DEC15_QUESTION_FIX&&db.pending?.day===day&&db.pending.routeIds?.[0]==='topic-dec15-design-title'){
+  db.pending=null;save();
+ }
  if(mode==='daily'&&db.pending?.day===day){state=db.pending;if(!state.routeIds)state.routeIds=state.rarityEdition===SAN_DAILY_DEPTH_EDITION&&SAN_DAILY_DEPTH_DATES[state.day]?SAN_DAILY_DEPTH_DATES[state.day].slice():state.day<DEPTH_DAY?M.route(bankFor(state),state.seed).map(q=>q.id):dailyQuestionIds(state.day,bankFor(state),state.rarityEdition>=3,state.rarityEdition);if(!state.tiered){state.rows=state.rows.map(row=>row.points?{...row,points:M.rarity(row.points).points,examplePoints:M.rarity(row.examplePoints).points}:row);state.tiered=true;persist()}if(state.inTransit){nextRound();return}if(state.idx>=7){finish();return}MesaWorld.to(M.distance(state.rows));renderRound();return}
  state={mode,day,edition:mode==='practice'?SAN_RARITY_PRACTICE:undefined,rarityEdition:mode==='practice'?undefined:SAN_SPRINT.days[day]?betaHousingDailyEdition(day,SAN_SPRINT_DAY_EDITION):day>=SAN_RARITY_START?2:undefined,seed:mode==='practice'?String(Date.now()):day,idx:0,rows:[],deadline:null,reveal:false,inTransit:false,tiered:true};
  if(mode==='practice'){state.pack=practicePack(pick,facultyPreference);let round=livePracticeRoute(state.pack,undefined,facultyPreference);if(!round){state.pack=practicePack(0,facultyPreference);round=livePracticeRoute(state.pack,undefined,facultyPreference)}state.edition=round.edition;state.routeIds=shufflePracticeQuestions(round.ids)}
@@ -1240,9 +1291,9 @@ function renderRound(focusInput=false){
  <button class="btn primary" type="submit">GO</button></form>
  <div class="timer" aria-hidden="true"><span id="bar"></span></div>
  <div class="answer-status"><div class="answer-messages"><p class="feedback" id="feedback" role="status"></p><div id="correction" class="correction" role="group" aria-label="Spelling corrections" hidden></div></div><div class="subrow"><button class="linklike" data-go="skip">Skip</button></div></div></div>`;
- const reveal=r?`<div class="reveal ${r.points?'scored':'short-stop'}" style="--band:${band.color}" data-tier="${band.name}">
+ const reveal=r?`<div class="reveal ${r.points?'scored':'short-stop'}" style="--band:${band.color}" data-tier="${band.points===100?'San Krillion':band.name}">
  <div class="ticket-hero">${popPixels(r.points)}${r.points===100?'<span class="gold-rings" aria-hidden="true"><i></i><i></i></span><span class="gold-sweep" aria-hidden="true"></span>':''}<div class="tier-icon">${MesaEmblems.icon(r.points)}</div>
- <h2 class="tier-title">${r.points===100&&!q.sprint?'1 in San Krillion':band.name}</h2>
+ <h2 class="tier-title">${band.name}</h2>
  <p class="guess-reveal">${r.points?'“'+html(answerLabel(r))+'”':r.reason==='time'?'Time’s up':'Stop skipped'}</p>
  <p class="score-lift"><span class="visually-hidden">+${r.points} points, ${M.rideDistance(r.points)} meters</span><span class="bigpoints" aria-hidden="true">+<b class="stamp-numeric">${r.points}</b> PTS</span><span class="gain" aria-hidden="true">${r.points?'+'+M.rideDistance(r.points)+' m':'0 m'}</span></p>
  <p class="tier-comment">${MesaEmblems.copy(r.points)}</p></div>
@@ -1450,7 +1501,7 @@ function routeLog(r){
   </li>`
  }).join('')}</ol>`
 }
-const explorerTierLabel=(band,q)=>band.points===100&&!q?.sprint?'1 in San Krillion':band.name;
+const explorerTierLabel=band=>band.name;
 function mountAnswerExplorer(details,q){
  const panel=details.querySelector('[data-explorer]');
  if(!panel||panel.dataset.ready)return;
@@ -1656,7 +1707,7 @@ $('#dialog-body').addEventListener('click',e=>{
  if(key==='rider'){editRider();return}if(key==='help'||key==='sources'){go(key);return}
  dialog.close();go(key)
 });
-$('#help').onclick=()=>info('How to play','<p><strong>Think obscure, not incorrect.</strong> Each of seven prompts has a list of valid answers. A more obscure answer earns more points and sends the trolley farther from Hepner Hall. Each point moves you 5 meters on the same track.</p><ol><li>You have 25 seconds per stop in every mode.</li><li>Type one answer and lock it in. A wrong guess doesn’t deduct time. Retry while the round clock runs. Press Enter again to use a highlighted spelling suggestion, or keep typing.</li><li>Unlimited practice has ' + availablePracticePacks().length + ' standalone seven-question rounds. Past daily rides unlock after midnight. Your replay compares with riders from that date. You can finish one replay per date on this browser. Expanded practice and older practice tickets are ranked separately. The daily picks seven distinct categories including professors. Everyone gets the same daily lineup; practice can shuffle the order. Scorecards compare the same round across all time. Your public username and score post automatically. Guesses stay on this browser. Only the first score for a round on this browser counts. Open a stop on your finished ticket to browse the answers and point values.</li></ol><p>Rarer answers move you farther. These are the six ticket ranks:</p>'+rarityGuide());
+$('#help').onclick=()=>info('How to play','<p><strong>Think obscure, not incorrect.</strong> Each of seven prompts has a list of valid answers. A more obscure answer earns more points and sends the trolley farther from Hepner Hall. Each point moves you 5 meters on the same track.</p><ol><li>You have 25 seconds per stop in every mode.</li><li>Type one answer and lock it in. A wrong guess doesn’t deduct time. Retry while the round clock runs. Press Enter again to use a highlighted spelling suggestion, or keep typing.</li><li>Unlimited practice has ' + availablePracticePacks().length + ' standalone seven-question rounds. Past daily rides unlock after midnight. Your replay compares with riders from that date. You can finish one replay per date on this browser. Expanded practice and older practice tickets are ranked separately. The daily picks seven distinct categories including professors. Everyone gets the same daily lineup; practice can shuffle the order. Scorecards compare the same round across all time. Your public username and score post automatically. Guesses stay on this browser. Only the first score for a round on this browser counts. Open a stop on your finished ticket to browse the answers and point values.</li></ol><p>Rarer answers move you farther. These are the ticket ranks:</p>'+rarityGuide());
 $('#sources').onclick=()=>info('Sources & scoring','<p>San Krillion is a fan-made game. Rarity points are editorial estimates, not player percentages. Only answers in the curated lists are scored. Common abbreviations and accents are accepted. Near-miss spellings get a confirmation choice. The Mesa Line is an imagined trolley route through San Diego. <a href="./assets/audio/CREDITS.txt" target="_blank" rel="noopener">Sound credit</a>.</p><ul><li><a href="https://caa.sdsu.edu/curriculum/university-catalog" target="_blank" rel="noopener">SDSU University Catalog</a></li><li><a href="https://as.sdsu.edu/union/pdfs/UnionFloorPlans.pdf" target="_blank" rel="noopener">Aztec Student Union floor plans</a></li><li><a href="'+S.map+'" target="_blank" rel="noopener">SDSU Campus Directory</a></li><li><a href="'+S.places+'" target="_blank" rel="noopener">SDSU campus landmarks</a></li><li><a href="'+S.halls+'" target="_blank" rel="noopener">SDSU housing communities</a></li><li><a href="'+S.sports+'" target="_blank" rel="noopener">SDSU athletics facilities</a></li><li><a href="https://goaztecs.com/sports/hall-of-fame/roster" target="_blank" rel="noopener">Aztec Hall of Fame</a></li><li><a href="https://www.sandiegosigmachi.org/about/honors-distinctions" target="_blank" rel="noopener">Sigma Chi alumni honors</a>, <a href="https://kappadelta.org/press-releases/kappa-delta-sorority-hosts-open-house-showcase-renovated-national-headquarters-and-museum/" target="_blank" rel="noopener">Kappa Delta honorees</a>, <a href="https://www.gammaphibeta.org/gpb/5f165ad7-3f06-4276-a8b0-7efa48343bab/Carnation-and-Honor-Roll" target="_blank" rel="noopener">Gamma Phi Beta honorees</a></li><li><a href="'+S.trolley+'" target="_blank" rel="noopener">SDSU Green Line guide</a></li></ul>');
 async function share(){
  const text=M.summary(result.day,result.rows)+(prefs.call?'\nRider: '+prefs.call:'')+'\n'+location.origin+location.pathname;
