@@ -1,34 +1,41 @@
-/* A short tap acknowledgment, independent of navigation and audio. */
+/* Move only label text; keep button size, icons, audio and action timing fixed. */
 (()=>{
  'use strict';
- const motion=matchMedia('(prefers-reduced-motion: reduce)');
- let previous;
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ const scope='#menu,.home-view .scene-under button,#info [data-menu],#info .menu-options summary';
+ const pressed=new WeakMap();
+ function jiggle(control){
+  for(const part of [...control.childNodes]){
+   if(part.nodeType!==Node.TEXT_NODE||!part.data.trim())continue;
+   const [,space,content,end]=part.data.match(/^(\s*)(.*?)(\s*)$/s);
+   const label=document.createElement('sk-menu-label');
+   label.className='sk-menu-label';label.textContent=content;
+   part.replaceWith(space,label,end);
+  }
+  for(const label of control.querySelectorAll(':scope > .sk-menu-label')){
+   label.getAnimations().forEach(animation=>animation.cancel());
+   label.animate([
+    {transform:'scale(1.13)',offset:0},
+    {transform:'scale(.95)',offset:.48},
+    {transform:'scale(1.045)',offset:.75},
+    {transform:'scale(1)',offset:1}
+   ],{duration:235,easing:'ease-out'});
+  }
+ }
+ function controlFor(event){
+  const control=event.target.closest?.(scope);
+  return control&&!control.matches(':disabled,[aria-disabled="true"]')?control:null;
+ }
+ document.addEventListener('pointerdown',event=>{
+  if(reduce.matches||!event.isPrimary||event.button!==0)return;
+  const control=controlFor(event);if(!control)return;
+  pressed.set(control,performance.now());jiggle(control);
+ },true);
  document.addEventListener('click',event=>{
-  const button=event.target.closest?.('#menu,.home-view .scene-under button,#info [data-menu],#info .menu-options summary,#info .dialog-close');
-  if(!button||button.matches(':disabled,[aria-disabled="true"]')||motion.matches)return;
-  const rect=button.getBoundingClientRect();
-  if(!rect.width||!rect.height)return;
-  if(button.id==='hear-trolley')button.animate([{scale:1},{scale:1.13,offset:.35},{scale:1}],{duration:235,easing:'cubic-bezier(.18,.78,.24,1)'});
-  requestAnimationFrame(()=>{
-   previous?.remove();
-   const bubble=document.createElement('span');
-   previous=bubble;
-   bubble.className='sk-menu-pop';
-   bubble.setAttribute('aria-hidden','true');
-   bubble.style.cssText=`left:${rect.left+rect.width/2}px;top:${rect.top+rect.height/2}px;width:${rect.width+12}px;height:${rect.height+8}px`;
-   let surface=document.body;
-   if(typeof bubble.showPopover==='function'){
-    bubble.setAttribute('popover','manual');
-    surface.append(bubble);
-    try{bubble.showPopover()}catch{bubble.removeAttribute('popover');(document.querySelector('dialog[open]')||surface).append(bubble)}
-   }else (document.querySelector('dialog[open]')||surface).append(bubble);
-   const puff=bubble.animate([
-    {transform:'translate(-50%,-50%) scale(.84)',opacity:.9},
-    {transform:'translate(-50%,-50%) scale(1.07)',opacity:.78,offset:.29},
-    {transform:'translate(-50%,-50%) scale(1.27)',opacity:0}
-   ],{duration:265,easing:'cubic-bezier(.2,.66,.27,1)',fill:'forwards'});
-   const clear=()=>{bubble.remove();if(previous===bubble)previous=null};
-   puff.onfinish=clear;puff.oncancel=clear;
-  });
+  if(reduce.matches)return;
+  const control=controlFor(event);if(!control)return;
+  const tapped=pressed.get(control);
+  pressed.delete(control);
+  if(event.detail===0||tapped===undefined||performance.now()-tapped>280)jiggle(control);
  },true);
 })();
