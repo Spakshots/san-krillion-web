@@ -1044,7 +1044,7 @@ function home(focus=true){
  const intro=!playedEntrance&&!matchMedia('(prefers-reduced-motion: reduce)').matches;playedEntrance=true;
  mount(`<section class="title-screen" aria-label="San Krillion title screen">
  <div class="title-shade" aria-hidden="true"></div>
- <div class="scene-title"><div class="scene-kicker">San Diego State edition</div><h1 class="selectable-wordmark">San Krillion</h1><p class="scene-description">Seven stops. Rarer answers take you farther.</p></div>
+ <div class="scene-title"><div class="scene-kicker">San Diego State edition</div><h1 class="selectable-wordmark">San Krillion</h1><p class="scene-description">Rarer answers take you farther.</p></div>
  <div class="scene-bottom"><form id="board-form" class="boarding"><button class="board-button${ready?' board-ready':''}" type="submit">${done?'View today’s score':pending?'Resume daily':'Begin Ride'}</button></form>
  <div class="scene-under"><button class="scene-how" data-go="practice">Unlimited practice</button><button class="scene-how" data-go="help">How to play</button><button class="scene-how arrival-replay" id="hear-trolley" type="button" aria-label="Hear trolley: replay the arrival with sound"><span aria-hidden="true">♪</span> Hear trolley</button></div>
  <p class="scene-credits" id="rollover" data-day="${d}">New route at midnight Pacific.</p></div></section>`,'play',focus,true);
