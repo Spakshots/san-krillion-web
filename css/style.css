@@ -702,3 +702,7 @@ body:not(.home-view):not(.ride-view) #mesa-world{filter:saturate(.70) brightness
 .dev-stats-days li{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.14)}
 #dev-stats-status:empty{display:none}
 #dev-stats-status{font-size:14px}
+
+.dev-choice{display:flex;align-items:center;gap:8px;font-size:14px;min-height:44px}
+.dev-choice input{min-width:17px;min-height:17px;accent-color:#b92034}
+.dev-lock{min-height:44px;justify-self:start}

@@ -1635,6 +1635,7 @@ async function renderComparison(r,score){
   if(note)note.textContent=waiting&&!submission?'Your score will sync when you reconnect.':d.rank?
    (d.recorded===score?'Your rank: ':`First ride: ${d.recorded} pts · `)+`#${d.rank}`:
    'Top scores for this round';
+  renderDevRiderCount(r,out);
   const list=$('#leaderboard-scores');
   if(list)list.innerHTML=d.top?.length?d.top.map(x=>`<li${x.yours?' class="your-rank"':''}><span>#${x.rank}</span><span>${html(x.name)}${x.yours?' · You':''}</span><strong>${x.score} pts</strong></li>`).join(''):'<li>No scores posted yet.</li>';
  }catch{
@@ -1689,25 +1690,91 @@ function showMenu(openOptions=false){
  <button data-menu="rider">Rider name</button><button data-menu="help">How to play</button><button data-menu="sources">Sources</button></details>`)
 }
 
-function showDeveloperStats(){
- info('Dev stats','<form id="dev-stats-form" class="rider-form"><label for="dev-stats-password">Developer password</label><input id="dev-stats-password" type="password" autocomplete="current-password" maxlength="128" required><div role="status" id="dev-stats-status" aria-live="polite"></div><button class="btn primary" type="submit">Unlock stats</button></form>');
+const devSessionKey='sk-dev-session-v1',devCountKey='sk-dev-scorecard-counts-v1';
+let devSessionMemory=null,devCountMemory=false;
+function getDevSession(){
+ try{
+  const from=JSON.parse(localStorage.getItem(devSessionKey)||'null');
+  if(from)devSessionMemory=from;
+ }catch{}
+ const session=devSessionMemory;
+ if(!session||typeof session.token!=='string'||!/^[0-9a-f]{64}$/.test(session.token)||!Number.isFinite(session.expires)||session.expires<=Date.now()){
+  if(session)forgetDevSession();
+  return null;
+ }
+ return session;
+}
+function saveDevSession(session){
+ if(!session||typeof session.token!=='string'||!/^[0-9a-f]{64}$/.test(session.token)||!Number.isFinite(session.expires)||session.expires<=Date.now())
+  throw Error('Dev could not start a remembered session.');
+ devSessionMemory=session;
+ try{localStorage.setItem(devSessionKey,JSON.stringify(session))}catch{}
+}
+function forgetDevSession(){
+ devSessionMemory=null;
+ try{localStorage.removeItem(devSessionKey)}catch{}
+ document.querySelectorAll('[data-dev-rider-count]').forEach(node=>node.remove());
+}
+function devCountsEnabled(){
+ try{return localStorage.getItem(devCountKey)==='on'}catch{return devCountMemory}
+}
+function setDevCounts(value){
+ devCountMemory=value;try{localStorage.setItem(devCountKey,value?'on':'off')}catch{}
+ if(result&&$('#compare-result'))renderDevRiderCount(result,$('#compare-result'));
+}
+async function fetchDevStats(payload){
+ const endpoint=new URL('dev-stats',new URL(scoreApi,location.href));
+ const reply=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
+ let data;
+ try{data=await reply.json()}catch{throw Error('Dev stats are unavailable right now.')}
+ if(!reply.ok){
+  // A response for a stale token must not clear a newer session.
+  if(reply.status===401&&payload.session&&getDevSession()?.token===payload.session)forgetDevSession();
+  throw Object.assign(Error(typeof data?.error==='string'?data.error:'Dev stats are unavailable right now.'),{status:reply.status});
+ }
+ return data;
+}
+async function renderDevRiderCount(record,slot){
+ if(!slot?.isConnected)return;
+ slot.querySelector('[data-dev-rider-count]')?.remove();
+ const round=roundKey(record),session=getDevSession();
+ if(!round||!session||!devCountsEnabled())return;
+ try{
+  const data=await fetchDevStats({action:'count',session:session.token,round});
+  if(!slot.isConnected||!devCountsEnabled()||getDevSession()?.token!==session.token||!Number.isSafeInteger(data.count)||data.count<0)return;
+  slot.querySelector('[data-dev-rider-count]')?.remove();
+  const count=document.createElement('small');count.dataset.devRiderCount='';count.textContent=data.count.toLocaleString('en-US')+(data.count===1?' rider':' riders');slot.append(count);
+ }catch{}
+}
+function mountDeveloperStats(data){
+ const clean=row=>row&&/^\d{4}-\d{2}-\d{2}$/.test(row.day)&&Number.isInteger(row.runs)&&row.runs>=0&&['average','best'].every(k=>row[k]===null||(Number.isInteger(row[k])&&row[k]>=0&&row[k]<=700))&&Number.isInteger(row.high)&&row.high>=0;
+ if(!clean(data.today)||!Array.isArray(data.last7)||data.last7.length!==7||!data.last7.every(clean))throw Error('Dev stats are unavailable.');
+ const stat=num=>num===null?'—':num.toLocaleString('en-US');
+ const label=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric'});
+ const recent=data.last7.slice(1).map(row=>`<li><span>${label.format(new Date(row.day+'T12:00:00Z'))}</span><strong>${stat(row.runs)}</strong></li>`).join('');
+ info('Dev stats',`<section class="dev-stats" aria-label="Private daily ride stats"><div class="dev-count"><strong>${stat(data.today.runs)}</strong><span>Completed daily runs today</span></div><p class="caption">Posted scores, not unique visitors · San Diego time</p><label class="dev-choice"><input type="checkbox" id="dev-show-scorecard-counts"${devCountsEnabled()?' checked':''}> Show rider counts on my scorecards</label><dl class="dev-metrics"><div><dt>Average</dt><dd>${stat(data.today.average)}</dd></div><div><dt>Best score</dt><dd>${stat(data.today.best)}</dd></div><div><dt>450+ points</dt><dd>${stat(data.today.high)}</dd></div></dl><h3>Previous six days</h3><ol class="dev-stats-days">${recent}</ol><button type="button" class="linklike dev-lock" id="dev-lock">Lock Dev on this browser</button></section>`);
+ const box=$('#dev-show-scorecard-counts');
+ box.addEventListener('change',()=>setDevCounts(box.checked));
+ $('#dev-lock').addEventListener('click',()=>{
+  const session=getDevSession();
+  setDevCounts(false);forgetDevSession();
+  if(session)fetchDevStats({action:'lock',session:session.token}).catch(()=>{});
+  showDeveloperUnlock();
+ });
+}
+function showDeveloperUnlock(status=''){
+ info('Dev stats','<form id="dev-stats-form" class="rider-form"><label for="dev-stats-password">Developer password</label><input id="dev-stats-password" type="password" autocomplete="current-password" maxlength="128" required><p class="caption">This browser remembers the unlock for 30 days. The password isn’t saved.</p><div role="status" id="dev-stats-status" aria-live="polite"></div><button class="btn primary" type="submit">Unlock stats</button></form>');
  const form=$('#dev-stats-form'),field=$('#dev-stats-password'),message=$('#dev-stats-status'),go=form.querySelector('button');
+ message.textContent=status;
  field.focus({preventScroll:true});
  form.addEventListener('submit',async evt=>{
   evt.preventDefault();if(go.disabled||!field.value)return;
-  const body=JSON.stringify({password:field.value});field.value='';go.disabled=true;message.textContent='Checking…';
+  const password=field.value;field.value='';go.disabled=true;message.textContent='Checking…';
   try{
-   const endpoint=new URL('dev-stats',new URL(scoreApi,location.href));
-   const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body,cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
-   const data=await r.json();
+   const data=await fetchDevStats({action:'unlock',password});
    if(!form.isConnected||!dialog.open)return;
-   if(!r.ok)throw Error(typeof data.error==='string'?data.error:'Dev stats are unavailable.');
-   const clean=row=>row&&/^\d{4}-\d{2}-\d{2}$/.test(row.day)&&Number.isInteger(row.runs)&&row.runs>=0&&['average','best'].every(k=>row[k]===null||(Number.isInteger(row[k])&&row[k]>=0&&row[k]<=700))&&Number.isInteger(row.high)&&row.high>=0;
-   if(!clean(data.today)||!Array.isArray(data.last7)||data.last7.length!==7||!data.last7.every(clean))throw Error('Dev stats are unavailable.');
-   const stat=num=>num===null?'—':num.toLocaleString('en-US');
-   const label=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric'});
-   const recent=data.last7.slice(1).map(row=>`<li><span>${label.format(new Date(row.day+'T12:00:00Z'))}</span><strong>${stat(row.runs)}</strong></li>`).join('');
-   info('Dev stats',`<section class="dev-stats" aria-label="Private daily ride stats"><div class="dev-count"><strong>${stat(data.today.runs)}</strong><span>Completed daily runs today</span></div><p class="caption">Posted scores, not unique visitors · San Diego time</p><dl class="dev-metrics"><div><dt>Average</dt><dd>${stat(data.today.average)}</dd></div><div><dt>Best score</dt><dd>${stat(data.today.best)}</dd></div><div><dt>450+ points</dt><dd>${stat(data.today.high)}</dd></div></dl><h3>Previous six days</h3><ol class="dev-stats-days">${recent}</ol></section>`);
+   saveDevSession(data.session);mountDeveloperStats(data);
+   if(result&&$('#compare-result'))renderDevRiderCount(result,$('#compare-result'));
   }catch(err){
    if(!form.isConnected||!dialog.open)return;
    message.textContent=err.name==='TimeoutError'||err instanceof TypeError?'Dev stats are unavailable right now.':err.message;
@@ -1715,6 +1782,26 @@ function showDeveloperStats(){
   }finally{if(form.isConnected)go.disabled=false}
  });
 }
+function showDeveloperStats(){
+ const session=getDevSession();if(!session)return showDeveloperUnlock();
+ info('Dev stats','<p id="dev-stats-loading" role="status">Loading Dev stats…</p>');
+ const marker=$('#dev-stats-loading');
+ fetchDevStats({action:'stats',session:session.token}).then(data=>{
+  if(marker?.isConnected&&dialog.open)mountDeveloperStats(data);
+ }).catch(err=>{
+  if(marker?.isConnected&&dialog.open)showDeveloperUnlock(err.status===401?'Dev locked. Enter the password again.':'Dev stats are unavailable right now.');
+ });
+}
+addEventListener('storage',event=>{
+ if(event.key===devSessionKey||event.key===null){
+  devSessionMemory=null;
+  if(!getDevSession()){
+   document.querySelectorAll('[data-dev-rider-count]').forEach(node=>node.remove());
+   if(dialog.open&&dialog.querySelector('.dev-stats'))showDeveloperUnlock('Dev is locked.');
+  }
+ }
+ if((event.key===devSessionKey||event.key===devCountKey||event.key===null)&&result&&$('#compare-result'))renderDevRiderCount(result,$('#compare-result'));
+});
 
 function editRider(onReady){
  info(onReady?'Pick a username':'Rider username',`<form id="rider-form" class="rider-form"><label for="call-sign">Username</label><input id="call-sign" required minlength="3" maxlength="40" placeholder="MesaRider" value="${html(prefs.rider||'')}" autocomplete="off" autofocus aria-describedby="rider-rules"><small id="rider-rules">3–40 characters. Use letters, numbers, spaces, dashes or underscores. Start and end with a letter or number.</small><button class="btn primary" type="submit">${onReady?'Start ride':'Save username'}</button></form>`);
