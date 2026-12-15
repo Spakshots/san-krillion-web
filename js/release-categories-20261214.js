@@ -1112,7 +1112,12 @@ function nextRound(focusInput=false){
  state.reveal=false;state.inTransit=false;state.deadline=Date.now()+STOP_MS;
  MesaWorld.to(M.distance(state.rows));persist();renderRound(focusInput);
 }
-function forQuestion(r,id){return scoredQuestion(bankFor(r).find(q=>q.id===id),r)}
+const DEC14_PAVILION_ANSWERS=[{"names":["Ellen Ochoa Pavilion","Ochoa Pavilion","West Commons"],"points":72,"source":"https://president.sdsu.edu/task-force-groups/honorary-namings"},{"names":["Charles B. Bell Jr. Pavilion","Charles B. Bell Pavilion","Charles Bell Pavilion","Bell Pavilion","East Commons"],"points":76,"source":"https://president.sdsu.edu/task-force-groups/honorary-namings"}];
+function forQuestion(r,id){
+ const q=scoredQuestion(bankFor(r).find(q=>q.id===id),r);
+ if(!q||r.mode==='practice'||r.day!=='2026-12-14'||id!=='campus2')return q;
+ return {...q,a:[...q.a,...DEC14_PAVILION_ANSWERS]};
+}
 function current(){return forQuestion(state,state.routeIds[state.idx])}
 function track(s){return '<ol class="track" aria-label="Seven trivia rounds">'+Array.from({length:7},(_,i)=>{const r=s.rows[i],cl=r?(r.points?'hit':'miss'):i===s.idx?'live':'';return `<li class="${cl}" ${i===s.idx?'aria-current="step"':''}><span class="dot" aria-hidden="true">${r?(r.points?'✓':'·'):''}</span><span class="track-num" aria-hidden="true">${i+1}</span><span class="visually-hidden">Round ${i+1}${r?(r.points?' scored':' passed'):''}</span></li>`}).join('')+'</ol>'}
 const levels=[[0,'Hepner Plaza','#ffcc83'],[450,'College Avenue','#ffb880'],[1050,'Stadium District','#ffa69c'],[1760,'Mission Valley','#a7dfcd'],[2480,'City Overlook','#bdd1ff'],[3150,'Bay Promenade','#ffe1a2']];
