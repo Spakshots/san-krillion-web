@@ -648,25 +648,16 @@ body:not(.home-view):not(.ride-view) #mesa-world{filter:saturate(.70) brightness
 .ride-keyboard-tight .stage-layout .prompt-card{grid-row:1}
 .ride-keyboard-tight .stage-layout .answer-dock{grid-row:2}
 
-/* Landscape tablets have room to see the question and answer dock side by side. */
-@media (any-pointer:coarse) and (orientation:landscape) and (min-width:768px) and (min-height:500px){
- .ride.answering .stage-layout{
-  width:min(calc(100% - 64px),1180px);grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
-  grid-template-rows:auto minmax(18px,1fr) auto minmax(24px,.36fr);
-  column-gap:clamp(22px,3vw,48px);
- }
- .ride.answering .stage-layout .round-hud{grid-column:1/-1}
- .ride.answering .stage-layout .prompt-card{grid-area:3/1;width:100%}
- .ride.answering .stage-layout .answer-dock{grid-area:3/2;align-self:center}
- .ride-keyboard .ride.answering .stage-layout{
-  width:min(calc(100% - 44px),1180px);grid-template-rows:auto 1fr;
-  align-content:start;align-items:start;gap:12px clamp(16px,2vw,38px);
- }
- .ride-keyboard .ride.answering .stage-layout .prompt-card{grid-area:2/1}
- .ride-keyboard .ride.answering .stage-layout .answer-dock{grid-area:2/2;align-self:start}
- .ride-keyboard-tight .ride.answering .stage-layout{grid-template-rows:1fr}
- .ride-keyboard-tight .ride.answering .stage-layout .prompt-card{grid-area:1/1}
- .ride-keyboard-tight .ride.answering .stage-layout .answer-dock{grid-area:1/2}
+/* Landscape tablets keep the centered prompt above the answer dock. */
+@media (any-pointer:coarse) and (orientation:landscape) and (min-width:768px){
+ .ride.answering .stage-layout{width:min(calc(100% - 48px),740px)}
+ .ride.answering .stage-layout .prompt-card{width:min(100%,680px)}
+ .ride-keyboard .ride.answering .stage-layout{width:min(calc(100% - 32px),690px)}
+}
+@media (any-pointer:coarse) and (orientation:landscape) and (min-width:768px) and (max-height:500px){
+ .ride.answering .stage-layout{grid-template-rows:auto minmax(8px,.6fr) auto minmax(10px,1fr) auto}
+ .ride-keyboard .ride.answering .stage-layout{grid-template-rows:auto auto 1fr}
+ .ride-keyboard-tight .ride.answering .stage-layout{grid-template-rows:auto 1fr}
 }
 
 /* Keep the phone wordmark and tagline above the campus artwork. */

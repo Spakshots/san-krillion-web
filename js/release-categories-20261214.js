@@ -1288,7 +1288,7 @@ function renderRound(focusInput=false){
  <h2 class="question" id="question">${html(sanPlainPrompt(q.q,s))}</h2><p class="hint" id="hint">${html(q.note)}</p></section>`;
  const dock=`<div class="answer-dock"><form class="answer-form" id="guess-form">
  <div class="clock-dial" id="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="clock-progress" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="clock">${STOP_MS/1000}</span></div>
- <input id="guess" maxlength="140" aria-label="Your answer" aria-describedby="hint feedback" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Type an answer…">
+ <input id="guess" maxlength="140" aria-label="Your answer" aria-describedby="hint feedback" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Type an answer…">
  <button class="btn primary" type="submit">GO</button></form>
  <div class="timer" aria-hidden="true"><span id="bar"></span></div>
  <div class="answer-status"><div class="answer-messages"><p class="feedback" id="feedback" role="status"></p><div id="correction" class="correction" role="group" aria-label="Spelling corrections" hidden></div></div><div class="subrow"><button class="linklike" data-go="skip">Skip</button></div></div></div>`;
@@ -1313,9 +1313,11 @@ function renderRound(focusInput=false){
  if(s.reveal){bindMissingAnswer(q.id);if(r?.points&&willWait)animateReward(r,band);if(!willWait&&!dialog.open)$('#advance').focus({preventScroll:true});return}
  const f=$('#guess-form');f.addEventListener('submit',e=>{e.preventDefault();submit()});const entry=$('#guess');entry.addEventListener('input',clearCorrection);
  entry.addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&(e.isComposing||e.keyCode===229||e.repeat))return;
-  if(e.key==='Enter'&&suggestions.length&&M.norm(entry.value)===suggestionKey){
-   e.preventDefault();acceptCorrection(chosenSuggestion);return;
+  if(e.key==='Enter'||e.code==='NumpadEnter'){
+   if(e.isComposing||e.keyCode===229)return;
+   e.preventDefault();
+   if(!e.repeat)submit();
+   return;
   }
   if(!suggestions.length)return;
   if(e.key==='Escape'){e.preventDefault();clearCorrection();return}
@@ -1394,18 +1396,24 @@ function clearCorrection(){
 function drawCorrection(){
  const box=$('#correction');$('#feedback').textContent='';
  box.innerHTML=suggestions.map((x,i)=>`<button type="button" class="suggestion" data-go="correct" data-day="${i}" aria-pressed="${i===chosenSuggestion}" aria-label="Select ${html(x.names[0])}; press Enter to accept">${html(x.names[0])}</button>`).join('');
- box.hidden=false;$('.answer-messages').scrollTop=0;
+ box.hidden=false;
+ const viewport=$('.answer-messages'),selected=box.children[chosenSuggestion];
+ viewport.scrollTop=0;
+ if(selected)viewport.scrollTop=Math.max(0,selected.getBoundingClientRect().bottom-viewport.getBoundingClientRect().bottom);
 }
 function submit(){
  if(!state||state.reveal||state.inTransit)return;
  if(state.deadline&&Date.now()>=state.deadline){lock(null,'time');return}
  const inp=$('#guess'),v=inp.value.trim(),key=M.norm(v);
  if(!key){clearCorrection();$('#feedback').textContent='Type an answer first.';inp.focus();return}
- if(suggestions.length&&key===suggestionKey){inp.focus({preventScroll:true});return}
+ if(suggestions.length&&key===suggestionKey){acceptCorrection(chosenSuggestion);return}
  const q=current(),a=M.match(q,v);
  // Any expansion or alternate label is a proposal, never an automatic score.
  if(a&&key===M.norm(a.names[0])&&!SAN_GREEK_ALIASES.symbolic(q,v)){lock(a,'answer',v);return}
- clearCorrection();suggestions=a?[a]:SAN_GREEK_ALIASES.ambiguous(q,v)?[]:M.suggest(q,v);suggestionKey=key;
+ clearCorrection();
+ const surnames=M.surnameSuggestions(q,v);
+ suggestions=surnames.length?[...new Set([...(a?[a]:[]),...surnames])]:a?[a]:SAN_GREEK_ALIASES.ambiguous(q,v)?[]:M.suggest(q,v);
+ suggestionKey=key;
  if(suggestions.length){drawCorrection();inp.focus({preventScroll:true})}
  else {
   const feedback=$('#feedback');feedback.textContent='Not an answer';
