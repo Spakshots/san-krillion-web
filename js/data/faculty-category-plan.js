@@ -100,7 +100,25 @@ const SAN_SPRINT_PRACTICE_DATES=Object.keys(SAN_SPRINT.days);
 for(const day of SAN_SPRINT_PRACTICE_DATES)PRACTICE_PACKS.push(SAN_SPRINT.days[day].ids);
 const BETA_TOWN_PACK=PRACTICE_PACKS.length;
 PRACTICE_PACKS.push(BETA_AROUND_TOWN.ids.slice());
-const WEEK_BANK=Object.freeze([...BANK_V3,...SAN_WEEK_NEW,...SAN_SPRINT.bank,...FACULTY_BETA.bank,...SDSU_HOUSE_QUESTIONS,...BETA_AROUND_TOWN.bank]);
+const BETA_AFTER_CLASS_PACK=PRACTICE_PACKS.length;
+PRACTICE_PACKS.push(BETA_AFTER_CLASS.ids.slice());
+const BETA_BUS_PACK=PRACTICE_PACKS.length;
+PRACTICE_PACKS.push(BETA_MTS_BUS.ids.slice());
+const BETA_USGS_PACK=PRACTICE_PACKS.length;
+PRACTICE_PACKS.push(BETA_GNIS_OUTDOORS.ids.slice());
+const BETA_BALLPARKS_PACK=PRACTICE_PACKS.length;
+PRACTICE_PACKS.push(BETA_BALLPARKS.ids.slice());
+const BETA_ART_BIRDS_PACK=PRACTICE_PACKS.length;
+PRACTICE_PACKS.push(BETA_ART_BIRDS.ids.slice());
+const BETA_NIGHT_SKY_PACK=PRACTICE_PACKS.length;
+PRACTICE_PACKS.push(BETA_NIGHT_SKY.ids.slice());
+const BETA_ROAD_TRIP_PACK=PRACTICE_PACKS.length;
+PRACTICE_PACKS.push(BETA_ROAD_TRIP.ids.slice());
+const BETA_EXOPLANETS_PACK=PRACTICE_PACKS.length;
+PRACTICE_PACKS.push(BETA_EXOPLANETS.ids.slice());
+const BETA_LOCAL_ROOTS_PACK=PRACTICE_PACKS.length;
+PRACTICE_PACKS.push(BETA_LOCAL_ROOTS.ids.slice());
+const WEEK_BANK=Object.freeze([...BANK_V3,...SAN_WEEK_NEW,...SAN_SPRINT.bank,...FACULTY_BETA.bank,...BETA_AFTER_CLASS.bank,...SDSU_HOUSE_QUESTIONS,BETA_MTS_BUS.question,...BETA_GNIS_OUTDOORS.bank,...BETA_AROUND_TOWN.bank,...BETA_BALLPARKS.bank,...BETA_ART_BIRDS.bank,...BETA_NIGHT_SKY.bank,...BETA_ROAD_TRIP.bank,BETA_EXOPLANETS.question,...BETA_LOCAL_ROOTS.bank]);
 function shufflePracticeQuestions(ids,random=Math.random){
  const ordered=ids.slice();
  for(let i=ordered.length-1;i>0;i--){

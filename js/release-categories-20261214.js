@@ -874,7 +874,16 @@ function rarityHash(value){
 const SAN_FACULTY_PRACTICE_EDITION=9,SAN_CATEGORY_PRACTICE_EDITION=10;
 function facultyReleaseEnabled(){return isSanBeta()||globalThis.SAN_ENABLE_FACULTY_RELEASE===true}
 function livePracticeRoute(index,beta=housingReleaseEnabled(),faculty=facultyReleaseEnabled()){
+ if(index===BETA_LOCAL_ROOTS_PACK)return faculty?{edition:SAN_FACULTY_PRACTICE_EDITION,ids:BETA_LOCAL_ROOTS.ids.slice()}:null;
+ if(index===BETA_EXOPLANETS_PACK)return faculty?{edition:SAN_FACULTY_PRACTICE_EDITION,ids:BETA_EXOPLANETS.ids.slice()}:null;
+ if(index===BETA_ROAD_TRIP_PACK)return faculty?{edition:SAN_FACULTY_PRACTICE_EDITION,ids:BETA_ROAD_TRIP.ids.slice()}:null;
+ if(index===BETA_NIGHT_SKY_PACK)return faculty?{edition:SAN_FACULTY_PRACTICE_EDITION,ids:BETA_NIGHT_SKY.ids.slice()}:null;
+ if(index===BETA_ART_BIRDS_PACK)return faculty?{edition:SAN_FACULTY_PRACTICE_EDITION,ids:BETA_ART_BIRDS.ids.slice()}:null;
+ if(index===BETA_BALLPARKS_PACK)return faculty?{edition:SAN_FACULTY_PRACTICE_EDITION,ids:BETA_BALLPARKS.ids.slice()}:null;
  if(index===BETA_TOWN_PACK)return faculty?{edition:SAN_FACULTY_PRACTICE_EDITION,ids:BETA_AROUND_TOWN.ids.slice()}:null;
+ if(index===BETA_USGS_PACK)return faculty?{edition:SAN_FACULTY_PRACTICE_EDITION,ids:BETA_GNIS_OUTDOORS.ids.slice()}:null;
+ if(index===BETA_BUS_PACK)return faculty?{edition:SAN_FACULTY_PRACTICE_EDITION,ids:BETA_MTS_BUS.ids.slice()}:null;
+ if(index===BETA_AFTER_CLASS_PACK)return faculty?{edition:SAN_FACULTY_PRACTICE_EDITION,ids:BETA_AFTER_CLASS.ids.slice()}:null;
  const date=SAN_SPRINT_PRACTICE_DATES[index-SAN_SPRINT_FIRST_PRACTICE];
  if(date){
   const ids=dailyQuestionIds(date,WEEK_BANK,true,SAN_SPRINT_DAY_EDITION);
@@ -1085,8 +1094,22 @@ function choosePractice(ranked=false){
  const current=Number.isInteger(db.practiceDepthNext)?db.practiceDepthNext:68;
  const currentRecord=i=>{const edition=livePracticeRoute(i,undefined,ranked?false:undefined)?.edition;return edition===SAN_CATEGORY_PRACTICE_EDITION?db.practiceBetaCategoryResults?.[i]:edition===SAN_FACULTY_PRACTICE_EDITION?db.practiceBetaFacultyResults?.[i]:edition===SAN_BETA_PRACTICE_EDITION?db.practiceBetaHousingResults?.[i]:edition===SAN_SPRINT_EDITION?db.practiceBalanceResults?.[i]:db.practiceRarityResults?.[i]};
  const dateLabel=i=>SAN_SPRINT_PRACTICE_DATES[i-SAN_SPRINT_FIRST_PRACTICE];
- info(ranked?'Choose a ranked classic practice round':'Choose a practice round',`<p>${PRACTICE_PACKS.length} fixed rounds, seven prompts each. You have 25 seconds per question. Everyone on a numbered round gets the same questions.</p>
- <form id="practice-select-form" class="rider-form"><label for="practice-select">Practice round</label><select id="practice-select">${PRACTICE_PACKS.map((pack,i)=>`<option value="${i}" ${i===current?'selected':''}>Round ${i+1}${i===66?' · Campus essentials':i===67?' · Greek life & athletics':i===68?' · Streets & stadiums':i===69?' · Campus shortcuts':i===70?' · San Diego by trolley':dateLabel(i)?' · '+label(dateLabel(i))+' · '+html(SAN_SPRINT.days[dateLabel(i)].theme):''}${currentRecord(i)?' · '+M.score(currentRecord(i).rows)+' pts':''}</option>`).join('')}</select><button class="btn primary">Start round</button></form>`);
+ const themes=new Map([
+  [66,'Campus essentials'],[67,'Greek life & athletics'],[68,'Streets & stadiums'],[69,'Campus shortcuts'],[70,'San Diego by trolley'],
+  [BETA_AFTER_CLASS_PACK,'San Diego After Class'],[BETA_BUS_PACK,'Ride the Bus'],[BETA_USGS_PACK,'From Peaks to the Coast'],
+  [BETA_TOWN_PACK,'Around Town'],[BETA_BALLPARKS_PACK,'Ballparks and Box Scores'],[BETA_ART_BIRDS_PACK,'Art and Wings'],
+  [BETA_NIGHT_SKY_PACK,'Mount Laguna Night Sky'],[BETA_ROAD_TRIP_PACK,'California Road Trip'],[BETA_EXOPLANETS_PACK,'Worlds Beyond the Sun'],[BETA_LOCAL_ROOTS_PACK,'San Diego Roots']
+ ]);
+ const available=PRACTICE_PACKS.map((_,i)=>i).filter(i=>!ranked||!!livePracticeRoute(i,undefined,false));
+ const preferred=available.includes(current)?current:available[0];
+ const theme=i=>themes.has(i)?' · '+html(themes.get(i)):dateLabel(i)?' · '+label(dateLabel(i))+' · '+html(SAN_SPRINT.days[dateLabel(i)].theme):'';
+ const options=available.map(i=>{
+  const record=currentRecord(i);
+  return `<option value="${i}" ${i===preferred?'selected':''}>Round ${i+1}${theme(i)}${record?' · '+M.score(record.rows)+' pts':''}</option>`;
+ }).join('');
+
+ info(ranked?'Choose a ranked classic practice round':'Choose a practice round',`<p>${available.length} fixed rounds, seven prompts each. You have 25 seconds per question. Everyone on a numbered round gets the same questions.</p>
+ <form id="practice-select-form" class="rider-form"><label for="practice-select">Practice round</label><select id="practice-select">${options}</select><button class="btn primary">Start round</button></form>`);
  $('#practice-select-form').addEventListener('submit',e=>{e.preventDefault();const pick=Number($('#practice-select').value);dialog.close();start('practice',today(),pick,ranked?false:undefined)});
 }
 const validRider=value=>/^[A-Za-z0-9][A-Za-z0-9 _-]{1,38}[A-Za-z0-9]$/.test(value);
@@ -1097,7 +1120,7 @@ function start(mode,day=today(),pick,facultyPreference){
  if(prefs.sound)MesaSfx.arm();stop();if(mode==='daily'&&db.results[day]){chime('advance');result={...db.results[day],tiered:!!db.results[day].tiered,mode,day};showResults();return}
  if(mode==='daily'&&db.pending?.day===day){state=db.pending;if(!state.routeIds)state.routeIds=state.day<DEPTH_DAY?M.route(bankFor(state),state.seed).map(q=>q.id):dailyQuestionIds(state.day,bankFor(state),state.rarityEdition>=3,state.rarityEdition);if(!state.tiered){state.rows=state.rows.map(row=>row.points?{...row,points:M.rarity(row.points).points,examplePoints:M.rarity(row.examplePoints).points}:row);state.tiered=true;persist()}if(state.inTransit){nextRound();return}if(state.idx>=7){finish();return}MesaWorld.to(M.distance(state.rows));renderRound();return}
  state={mode,day,edition:mode==='practice'?SAN_RARITY_PRACTICE:undefined,rarityEdition:mode==='practice'?undefined:SAN_SPRINT.days[day]?betaHousingDailyEdition(day,SAN_SPRINT_DAY_EDITION):day>=SAN_RARITY_START?2:undefined,seed:mode==='practice'?String(Date.now()):day,idx:0,rows:[],deadline:null,reveal:false,inTransit:false,tiered:true};
- if(mode==='practice'){state.pack=practicePack(pick);const round=livePracticeRoute(state.pack,undefined,facultyPreference);state.edition=round.edition;state.routeIds=shufflePracticeQuestions(round.ids)}
+ if(mode==='practice'){state.pack=practicePack(pick);let round=livePracticeRoute(state.pack,undefined,facultyPreference);if(!round){state.pack=practicePack(0);round=livePracticeRoute(state.pack,undefined,facultyPreference)}state.edition=round.edition;state.routeIds=shufflePracticeQuestions(round.ids)}
  else{
   state.routeIds=dailyQuestionIds(state.day,bankFor(state),true,state.rarityEdition);
   if(facultyReleaseEnabled()&&state.day>='2026-12-15'){

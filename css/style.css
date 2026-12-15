@@ -668,3 +668,9 @@ body:not(.home-view):not(.ride-view) #mesa-world{filter:saturate(.70) brightness
  .ride-keyboard-tight .ride.answering .stage-layout .prompt-card{grid-area:1/1}
  .ride-keyboard-tight .ride.answering .stage-layout .answer-dock{grid-area:1/2}
 }
+
+/* Keep the phone wordmark and tagline above the campus artwork. */
+@media (max-width:560px) and (orientation:portrait){
+ .home-view .title-screen .scene-title{top:clamp(-22px,-2.5svh,-15px)}
+ .home-view .title-screen .scene-title .scene-description{position:relative;top:-4px}
+}
