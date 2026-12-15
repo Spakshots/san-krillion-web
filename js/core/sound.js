@@ -66,9 +66,9 @@ function play(kind,points=0){
   const voice=()=>{
    const now=audio.currentTime+.009,master=audio.createGain();
    const buttonCue=kind==='advance'||kind==='menu-click'||kind==='board-click'||kind==='menu-dismiss';
-   master.gain.value=(kind==='arrive'?.63:.62)*(buttonCue?2.7:1);
+   master.gain.value=(kind==='arrive'?.63:.62)*(buttonCue?4.05:1);
    const trolleyOutput=kind==='arrive'||kind==='depart'?audio.createGain():null;
-   if(trolleyOutput){trolleyOutput.gain.value=.5625;trolleyOutput.connect(audio.destination)}
+   if(trolleyOutput){trolleyOutput.gain.value=.421875;trolleyOutput.connect(audio.destination)}
    const output=trolleyOutput||audio.destination;
    const positive=kind==='correct'||kind==='preview'||kind==='depart'||kind==='arrive';
    const guard=positive&&audio.createDynamicsCompressor?audio.createDynamicsCompressor():null;
