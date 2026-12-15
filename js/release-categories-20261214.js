@@ -38,27 +38,37 @@ function currentPlate(){
 // Keep the painted landmarks, but let one continuous sky show through the
 // daytime panorama. Key only cool sky colors above the local roof/horizon;
 // the warm stucco and the darker palms are foreground, not a sky overlay.
-const DAY_HORIZON=[[0,181],[450,181],[710,181],[1210,178],[1380,227],[1570,233],[1760,221],[1850,298],[1990,324],[2080,205],[2250,178],[2380,154],[2630,202],[2750,209],[2940,230],[3060,268],[3392,268]];
+// The first plate is traced along the campus roofline. A rectangular
+// stucco exclusion left a patch of the old blue sky beside the bell tower.
+const DAY_HORIZON=[
+ [0,182],[360,182],[374,181],[376,153],[389,141],[418,132],[449,132],
+ [460,129],[471,120],[472,104],[484,103],[495,83],[497,66],[505,65],
+ [516,48],[516,32],[528,25],[537,22],[546,22],[556,25],[564,31],
+ [565,47],[572,64],[586,66],[588,84],[598,103],[607,103],[609,122],
+ [621,130],[646,131],[683,134],[696,144],[704,154],[705,182],
+ [845,182],[860,179],[866,171],[870,172],[884,174],[893,184],
+ [898,204],[916,194],[969,181],[1000,175],[1031,186],[1072,195],
+ [1073,243],[1120,246],[1156,243],[1188,238],[1215,226],
+ [1216,178],[1380,227],[1570,233],[1760,221],[1850,298],
+ [1990,324],[2080,205],[2250,178],[2380,154],[2630,202],
+ [2750,209],[2940,230],[3060,268],[3392,268]
+];
 function liftDaySky(paint,width,height){
- const cap=Math.min(height,326),frame=paint.getImageData(0,0,width,cap),p=frame.data,desktop=!compactScene();
+ const cap=Math.min(height,326),frame=paint.getImageData(0,0,width,cap),p=frame.data;
  let seg=0;
  for(let x=0;x<width;x++){
   while(seg<DAY_HORIZON.length-2&&x>DAY_HORIZON[seg+1][0])seg++;
   const [a,lo]=DAY_HORIZON[seg],[b,hi]=DAY_HORIZON[seg+1];
-  const yMax=lo+(hi-lo)*(x-a)/(b-a);
-  for(let y=0;y<Math.min(cap,yMax);y++){
-   // The foreground's curved stucco roofs and balcony contain pale blue
-   // highlights too. Preserve them, even when their colors resemble sky.
-   if((x>=374&&x<=705&&y>=128)||(x>=470&&x<=618&&y>=112))continue;
+  const yMax=lo+(hi-lo)*(x-a)/(b-a),front=x<1216;
+  for(let y=0;y<Math.min(cap,yMax+(front?3:0));y++){
    const i=4*(y*width+x),r=p[i],g=p[i+1],b=p[i+2];
-   // A soft key avoids outlining anti-aliased leaves and cloud wisps.
    const blue=smooth((b-r-10)/20)*smooth((b-g-4)/17)*smooth((g-93)/28)*smooth((g-r+4)/14);
    const cloud=smooth((b-r+19)/7)*smooth((b-g+12)/8)*smooth((g-158)/32)*smooth((g-r+13)/6);
-   const skyOnly=y<171&&((x<374)||(x>705&&x<1150));
-   const desktopWisp=skyOnly&&desktop;
-   const whiteWisp=skyOnly?smooth((Math.min(r,g,b)-(desktopWisp?145:162))/(desktopWisp?24:30))*smooth((b-r+(desktopWisp?39:28))/(desktopWisp?14:11)):0;
-   const edge=smooth((yMax+8-y)/13);
-   p[i+3]=Math.round(255*(1-Math.max(blue,cloud,whiteWisp)*edge));
+   // A continuous soft key avoids straight cuts through the old cloud wisps.
+   // The roofline protects stucco, dark arch interiors and foreground palms.
+   const wisp=front?smooth((Math.min(r,g,b)-155)/32)*smooth((b-r+26)/11)*smooth((b-g+13)/12):0;
+   const edge=front?smooth((yMax+2-y)/4):smooth((yMax+8-y)/13);
+   p[i+3]=Math.round(255*(1-Math.max(blue,cloud,wisp)*edge));
   }
  }
  paint.putImageData(frame,0,0);
