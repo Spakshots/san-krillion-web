@@ -1608,7 +1608,13 @@ function outsideDialog(e){
  return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)
 }
 dialog.addEventListener('pointerdown',e=>{backdropPress=outsideDialog(e)});
-dialog.addEventListener('click',e=>{if(backdropPress&&outsideDialog(e))dialog.close();backdropPress=false});
+dialog.addEventListener('click',e=>{
+ const dismiss=backdropPress&&dialog.open&&outsideDialog(e);
+ backdropPress=false;
+ if(!dismiss)return;
+ if(e.isTrusted)chime('menu-dismiss');
+ dialog.close();
+});
 dialog.addEventListener('pointercancel',()=>{backdropPress=false});
 dialog.addEventListener('close',()=>{backdropPress=false;
  if(!dialog.open&&state?.reveal&&!$('#advance')?.disabled&&document.activeElement===document.body)$('#advance')?.focus({preventScroll:true})

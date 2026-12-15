@@ -126,9 +126,13 @@ function play(kind,points=0){
     filter.frequency.exponentialRampToValueAtTime(720,t+length);
     level.gain.value=.073;
     brush.connect(filter).connect(level).connect(master);brush.start(t);end=Math.max(end,length+.04);
+   }else if(kind==='menu-dismiss'){
+    // A soft falling pop, shorter and softer than an intentional button press.
+    tone(364,0,.046,.080,'sine',234);
+    tone(642,.008,.011,.044,'sine',425);
    }else if(kind==='advance'||kind==='menu-click'){
-    tone(428,0,kind==='menu-click'?.053:.037,.065,'sine',307);
-    mechanical(.004,kind==='menu-click'?.036:.025,.026,1150);
+    tone(428,0,kind==='menu-click'?.069:.037,.065,'sine',307);
+    mechanical(.004,kind==='menu-click'?.047:.025,.026,1150);
    }else if(kind==='brake'||kind==='miss'){
     const full=kind==='brake';
     mechanical(0,full?.26:.10,full?.116:.052,full?1260:1540);tone(full?186:220,0,full?.105:.052,.15,'triangle',full?83:155);
