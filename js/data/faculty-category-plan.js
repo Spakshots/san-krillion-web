@@ -98,7 +98,9 @@ for(const entry of Object.values(MESA_WEEK))Object.freeze(entry.ids);
 const SAN_SPRINT_FIRST_PRACTICE=PRACTICE_PACKS.length;
 const SAN_SPRINT_PRACTICE_DATES=Object.keys(SAN_SPRINT.days);
 for(const day of SAN_SPRINT_PRACTICE_DATES)PRACTICE_PACKS.push(SAN_SPRINT.days[day].ids);
-const WEEK_BANK=Object.freeze([...BANK_V3,...SAN_WEEK_NEW,...SAN_SPRINT.bank,...FACULTY_BETA.bank,...SDSU_HOUSE_QUESTIONS]);
+const BETA_TOWN_PACK=PRACTICE_PACKS.length;
+PRACTICE_PACKS.push(BETA_AROUND_TOWN.ids.slice());
+const WEEK_BANK=Object.freeze([...BANK_V3,...SAN_WEEK_NEW,...SAN_SPRINT.bank,...FACULTY_BETA.bank,...SDSU_HOUSE_QUESTIONS,...BETA_AROUND_TOWN.bank]);
 function shufflePracticeQuestions(ids,random=Math.random){
  const ordered=ids.slice();
  for(let i=ordered.length-1;i>0;i--){
