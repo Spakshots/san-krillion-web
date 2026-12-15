@@ -975,6 +975,18 @@ const M=Mesa,$=s=>document.querySelector(s),main=$('#main');
 const scoreApi=globalThis.SAN_SCORE_API||'./api/daily-comparison';
 const suggestionApi=new URL('suggestions',new URL(scoreApi,location.href)).href;
 const KEY='mesa-rare-v2', EPOCH='2026-12-13', DEPTH_DAY='2026-12-15', STOP_MS=25000;
+const VERIFIED_DAILY_BANK=new Map();
+for(const [id,q,tag,note,sprint,src,extraSources,sources,rows] of SAN_DAILY_DEPTH_ADDON){
+ let question=VERIFIED_DAILY_BANK.get(id);
+ if(!question){
+  question={id,q,tag,note,sprint,src,extraSources,sources,a:[]};VERIFIED_DAILY_BANK.set(id,question);
+ }
+ for(const [names,points,source] of rows)question.a.push(source?{names,points,source}:{names,points});
+}
+function checkedDepthQuestion(r,id){
+ if(r.mode==='practice'||r.rarityEdition!==SAN_DAILY_DEPTH_EDITION)return undefined;
+ return VERIFIED_DAILY_BANK.get(id)||scoredQuestion(WEEK_BANK.find(q=>q.id===id),{...r,rarityEdition:5});
+}
 const bankFor=r=>r.mode==='practice'?(r.edition>=4?WEEK_BANK:r.edition===3?BANK_V3:BANK):(r.day>=DEPTH_DAY?WEEK_BANK:BANK);
 const questionTier=(q,n)=>q?.sprint?SAN_SPRINT.tier(n):M.badge(n);
 const html=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1116,7 +1128,7 @@ function start(mode,day=today(),pick,facultyPreference){
   editRider(()=>start(mode,day,pick,facultyPreference));return
  }
  if(prefs.sound)MesaSfx.arm();stop();if(mode==='daily'&&db.results[day]){chime('advance');result={...db.results[day],tiered:!!db.results[day].tiered,mode,day};showResults();return}
- if(mode==='daily'&&db.pending?.day===day){state=db.pending;if(!state.routeIds)state.routeIds=state.day<DEPTH_DAY?M.route(bankFor(state),state.seed).map(q=>q.id):dailyQuestionIds(state.day,bankFor(state),state.rarityEdition>=3,state.rarityEdition);if(!state.tiered){state.rows=state.rows.map(row=>row.points?{...row,points:M.rarity(row.points).points,examplePoints:M.rarity(row.examplePoints).points}:row);state.tiered=true;persist()}if(state.inTransit){nextRound();return}if(state.idx>=7){finish();return}MesaWorld.to(M.distance(state.rows));renderRound();return}
+ if(mode==='daily'&&db.pending?.day===day){state=db.pending;if(!state.routeIds)state.routeIds=state.rarityEdition===SAN_DAILY_DEPTH_EDITION&&SAN_DAILY_DEPTH_DATES[state.day]?SAN_DAILY_DEPTH_DATES[state.day].slice():state.day<DEPTH_DAY?M.route(bankFor(state),state.seed).map(q=>q.id):dailyQuestionIds(state.day,bankFor(state),state.rarityEdition>=3,state.rarityEdition);if(!state.tiered){state.rows=state.rows.map(row=>row.points?{...row,points:M.rarity(row.points).points,examplePoints:M.rarity(row.examplePoints).points}:row);state.tiered=true;persist()}if(state.inTransit){nextRound();return}if(state.idx>=7){finish();return}MesaWorld.to(M.distance(state.rows));renderRound();return}
  state={mode,day,edition:mode==='practice'?SAN_RARITY_PRACTICE:undefined,rarityEdition:mode==='practice'?undefined:SAN_SPRINT.days[day]?betaHousingDailyEdition(day,SAN_SPRINT_DAY_EDITION):day>=SAN_RARITY_START?2:undefined,seed:mode==='practice'?String(Date.now()):day,idx:0,rows:[],deadline:null,reveal:false,inTransit:false,tiered:true};
  if(mode==='practice'){state.pack=practicePack(pick);let round=livePracticeRoute(state.pack,undefined,facultyPreference);if(!round){state.pack=practicePack(0);round=livePracticeRoute(state.pack,undefined,facultyPreference)}state.edition=round.edition;state.routeIds=shufflePracticeQuestions(round.ids)}
  else{
@@ -1125,6 +1137,8 @@ function start(mode,day=today(),pick,facultyPreference){
    state.routeIds=FACULTY_BETA.apply(CATEGORY_ROTATION.apply(state.routeIds,state.day),state.day);
    if(SAN_SPRINT.days[state.day])state.rarityEdition=SAN_BETA_DAILY_EDITION;
   }
+  const deeper=SAN_DAILY_DEPTH_DATES[state.day];
+  if(deeper){state.routeIds=deeper.slice();state.rarityEdition=SAN_DAILY_DEPTH_EDITION;}
  }
  nextRound();MesaWorld.depart?.();chime('depart')
 }
@@ -1136,7 +1150,7 @@ function nextRound(focusInput=false){
 }
 const DEC14_PAVILION_ANSWERS=[{"names":["Ellen Ochoa Pavilion","Ochoa Pavilion","West Commons"],"points":72,"source":"https://president.sdsu.edu/task-force-groups/honorary-namings"},{"names":["Charles B. Bell Jr. Pavilion","Charles B. Bell Pavilion","Charles Bell Pavilion","Bell Pavilion","East Commons"],"points":76,"source":"https://president.sdsu.edu/task-force-groups/honorary-namings"}];
 function forQuestion(r,id){
- const q=scoredQuestion(bankFor(r).find(q=>q.id===id),r);
+ const q=checkedDepthQuestion(r,id)||scoredQuestion(bankFor(r).find(q=>q.id===id),r);
  if(!q||r.mode==='practice'||r.day!=='2026-12-14'||id!=='campus2')return q;
  return {...q,a:[...q.a,...DEC14_PAVILION_ANSWERS]};
 }
@@ -1358,7 +1372,7 @@ function flushScores(){for(const round of Object.keys(db.scoreQueue||{}))submitQ
 function routeLog(r){
  const questions=bankFor(r);
  return `<ol class="simple-log" aria-label="Ranks by question">${r.rows.map((row,i)=>{
-  const q=questions.find(q=>q.id===row.id),band=questionTier(q,row.points),place=q?.tag||'Campus trivia';
+  const q=checkedDepthQuestion(r,row.id)||questions.find(q=>q.id===row.id),band=questionTier(q,row.points),place=q?.tag||'Campus trivia';
   const why=row.points?band.name:row.reason==='time'?'Timed out':'Skipped';
   const picked=row.points?answerLabel(row):row.reason==='time'?'Time expired':'No answer';
   return `<li style="--ink:${row.points?band.color:'#a5afc2'}">
