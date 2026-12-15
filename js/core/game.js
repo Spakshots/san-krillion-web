@@ -316,16 +316,23 @@ function roundKey(r){
 function tokenKey(round){return 'sk-score-'+round}
 const scoreRequests=new Map();
 function queueScore(r){
- const round=roundKey(r);if(!round||r.mode==='replay')return;
+ const round=roundKey(r);
+ // The ticket and local save must work even when leaderboard publishing is unavailable.
+ if(!round||r.mode==='replay'||!globalThis.isSecureContext)return;
  let token='';
  try{
   if(localStorage.getItem('sk-shared-'+round))return;
-  token=localStorage.getItem(tokenKey(round))||crypto.randomUUID();
-  localStorage.setItem(tokenKey(round),token)
- }catch{token=token||crypto.randomUUID()}
+  token=localStorage.getItem(tokenKey(round))||'';
+ }catch{}
+ if(!token){
+  try{token=globalThis.crypto?.randomUUID?.()||''}catch{}
+  if(!token)return;
+  try{localStorage.setItem(tokenKey(round),token)}catch{}
+ }
  db.scoreQueue??={};db.scoreQueue[round]??={round,token,stops:r.rows.map(x=>x.points),...(validRider(prefs.rider||'')?{rider:prefs.rider}:{})}
 }
 function submitQueued(round){
+ if(!globalThis.isSecureContext)return Promise.resolve(null);
  if(scoreRequests.has(round))return scoreRequests.get(round);
  const data=db.scoreQueue?.[round];if(!data)return Promise.resolve(null);
  const job=(async()=>{
@@ -459,6 +466,11 @@ function showResults(){
 }
 async function renderComparison(r,score){
  const round=roundKey(r),out=$('#compare-result'),note=$('#leaderboard-note');if(!round||!out)return;
+ if(!globalThis.isSecureContext){
+  out.textContent='Saved in this browser';
+  if(note)note.textContent='The live leaderboard requires a secure connection.';
+  return
+ }
  const waiting=!!db.scoreQueue?.[round];
  const submission=waiting?await submitQueued(round):null;
  if(!out.isConnected)return;
