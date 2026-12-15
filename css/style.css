@@ -686,3 +686,19 @@ body:not(.home-view):not(.ride-view) #mesa-world{filter:saturate(.70) brightness
  .home-view .title-screen .scene-how{padding-block:4px}
  .home-view .title-screen .scene-credits{margin-top:2px}
 }
+
+
+/* Private developer screen. */
+.dev-stats{display:grid;gap:12px}
+.dev-stats>.caption,.dev-stats h3,.dev-metrics,.dev-metrics dd{margin:0}
+.dev-count{display:grid;gap:3px}
+.dev-count strong{font-size:clamp(32px,8vw,52px);line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+.dev-count span{font-size:14px}
+.dev-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dev-metrics>div{border:1px solid rgba(255,255,255,.22);border-radius:8px;padding:8px}
+.dev-metrics dt{font-size:12px;line-height:1.2}
+.dev-metrics dd{font-size:20px;font-variant-numeric:tabular-nums}
+.dev-stats-days{padding:0;margin:0;list-style:none}
+.dev-stats-days li{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.14)}
+#dev-stats-status:empty{display:none}
+#dev-stats-status{font-size:14px}

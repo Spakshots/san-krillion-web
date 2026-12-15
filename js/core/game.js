@@ -485,13 +485,13 @@ async function renderComparison(r,score){
   }
   if(!out.isConnected)return;
   if(Number.isInteger(d.percent)&&d.percent>=0&&d.percent<=100){
-   out.innerHTML=`<strong>Beat ${d.percent}%</strong><meter min="0" max="100" value="${d.percent}" aria-label="Percent of other riders beaten">${d.percent}%</meter><small>of ${d.others} other rider${d.others===1?'':'s'}</small>`;
+   out.innerHTML=`<strong>Better than ${d.percent}%</strong><meter min="0" max="100" value="${d.percent}" aria-label="Percent of other riders beaten">${d.percent}%</meter>`;
    out.title='Same round only. Ties aren’t counted as beaten.'
-  }else out.textContent=waiting&&!submission?'Sync pending':'No other riders yet';
+  }else out.textContent=waiting&&!submission?'Sync pending':'Not enough scores to compare yet';
   const leaderboard=$('#leaderboard'),summary=leaderboard?.querySelector('summary');
   if(summary)summary.textContent=d.rank?(d.recorded===score?'Leaderboard · #':'Leaderboard · First ride #')+d.rank:'Leaderboard';
   if(note)note.textContent=waiting&&!submission?'Your score will sync when you reconnect.':d.rank?
-   (d.recorded===score?'Your rank: ':`First ride: ${d.recorded} pts · `)+`#${d.rank} of ${d.total} riders`:
+   (d.recorded===score?'Your rank: ':`First ride: ${d.recorded} pts · `)+`#${d.rank}`:
    'Top scores for this exact round';
   const list=$('#leaderboard-scores');
   if(list)list.innerHTML=d.top?.length?d.top.map(x=>`<li${x.yours?' class="your-rank"':''}><span>#${x.rank}</span><span>${html(x.name)}${x.yours?' · You':''}</span><strong>${x.score} pts</strong></li>`).join(''):'<li>No scores posted yet.</li>';
