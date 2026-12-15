@@ -27,7 +27,9 @@ const SDSU_HOUSE_QUESTIONS=(()=>{
   const a=rows.map((r,i)=>{
    const seen=new Set();
    const names=r.filter((n,j)=>{const key=Mesa.norm(n);if(!key||seen.has(key)||(j>0&&shared.get(key)>1))return false;seen.add(key);return true});
-   const points=r[0]===gold?100:i%5===0?30:i%3===0?60:20;
+   // Provisional recall: repeated campus visibility earns less; ambiguous or thin evidence stays in the middle.
+   const recall={"fraternity":{"Sigma Chi":10,"Sigma Nu":10,"Alpha Sigma Phi":20,"Delta Sigma Phi":20,"Tau Kappa Epsilon":30,"Zeta Beta Tau":30,"Alpha Epsilon Pi":30,"Kappa Alpha Order":30},"sorority":{"Alpha Phi":10,"Alpha Chi Omega":10,"Pi Beta Phi":10,"Chi Omega":30,"Delta Gamma":30,"Gamma Phi Beta":30,"Kappa Delta":30,"Kappa Alpha Theta":60}}[kind];
+   const points=r[0]===gold?100:(recall[r[0]]??60);
    return {names,points,rarity:SAN_SPRINT.tier(points).name,source:directory.source};
   });
   return {id:'sdsu-full-directory-'+kind,q:'Name a '+kind+' in SDSU’s Fraternity & Sorority Chapter Directory.',
