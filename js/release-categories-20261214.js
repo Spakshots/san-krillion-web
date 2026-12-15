@@ -886,6 +886,7 @@ function livePracticeRoute(index,beta=housingReleaseEnabled(),faculty=facultyRel
  if(index===BETA_AFTER_CLASS_PACK)return faculty?{edition:SAN_FACULTY_PRACTICE_EDITION,ids:BETA_AFTER_CLASS.ids.slice()}:null;
  const date=SAN_SPRINT_PRACTICE_DATES[index-SAN_SPRINT_FIRST_PRACTICE];
  if(date){
+  if(date>=Mesa.cityDate())return null;
   const ids=dailyQuestionIds(date,WEEK_BANK,true,SAN_SPRINT_DAY_EDITION);
   if(faculty){const pinned=CATEGORY_ROTATION.dates[date];return {edition:pinned?SAN_CATEGORY_PRACTICE_EDITION:SAN_FACULTY_PRACTICE_EDITION,ids:pinned?pinned.slice():FACULTY_BETA.apply(ids,date,index),date}}
   return {edition:beta&&SAN_BETA_HOUSING.route(ids)?SAN_BETA_PRACTICE_EDITION:SAN_SPRINT_EDITION,ids,date}
@@ -1094,11 +1095,19 @@ function home(focus=true){
  });
  $('#board-form').addEventListener('submit',e=>{e.preventDefault();e.currentTarget.querySelector('.board-button')?.classList.remove('board-ready');start('daily')});homeClock();flushScores()
 }
-function practicePack(requested){
- const size=PRACTICE_PACKS.length;
- const valid=n=>Number.isInteger(n)&&n>=0&&n<size;
- const next=valid(requested)?requested:valid(db.practiceDepthNext)?db.practiceDepthNext:68;
- db.practiceDepthNext=(next+1)%size;save();return next;
+function practiceDateUnlocked(index,day=M.cityDate()){
+ const date=SAN_SPRINT_PRACTICE_DATES[index-SAN_SPRINT_FIRST_PRACTICE];
+ return !date||date<day;
+}
+function availablePracticePacks(facultyPreference){
+ const day=M.cityDate();
+ return PRACTICE_PACKS.map((_,i)=>i).filter(i=>practiceDateUnlocked(i,day)&&!!livePracticeRoute(i,undefined,facultyPreference));
+}
+function practicePack(requested,facultyPreference){
+ const available=availablePracticePacks(facultyPreference);
+ const seed=Number.isInteger(requested)?requested:Number.isInteger(db.practiceDepthNext)?db.practiceDepthNext:68;
+ const next=available.find(i=>i>=seed)??available[0];
+ db.practiceDepthNext=available[(available.indexOf(next)+1)%available.length];save();return next;
 }
 function choosePractice(ranked=false){
  const current=Number.isInteger(db.practiceDepthNext)?db.practiceDepthNext:68;
@@ -1110,7 +1119,7 @@ function choosePractice(ranked=false){
   [BETA_TOWN_PACK,'Around Town'],[BETA_BALLPARKS_PACK,'Ballparks and Box Scores'],[BETA_ART_BIRDS_PACK,'Art and Wings'],
   [BETA_NIGHT_SKY_PACK,'Mount Laguna Night Sky'],[BETA_ROAD_TRIP_PACK,'California Road Trip'],[BETA_EXOPLANETS_PACK,'Worlds Beyond the Sun'],[BETA_LOCAL_ROOTS_PACK,'San Diego Roots']
  ]);
- const available=PRACTICE_PACKS.map((_,i)=>i).filter(i=>!ranked||!!livePracticeRoute(i,undefined,false));
+ const available=availablePracticePacks(ranked?false:undefined);
  const preferred=available.includes(current)?current:available[0];
  const theme=i=>themes.has(i)?' · '+html(themes.get(i)):dateLabel(i)?' · '+label(dateLabel(i))+' · '+html(SAN_SPRINT.days[dateLabel(i)].theme):'';
  const options=available.map(i=>{
@@ -1130,7 +1139,7 @@ function start(mode,day=today(),pick,facultyPreference){
  if(prefs.sound)MesaSfx.arm();stop();if(mode==='daily'&&db.results[day]){chime('advance');result={...db.results[day],tiered:!!db.results[day].tiered,mode,day};showResults();return}
  if(mode==='daily'&&db.pending?.day===day){state=db.pending;if(!state.routeIds)state.routeIds=state.rarityEdition===SAN_DAILY_DEPTH_EDITION&&SAN_DAILY_DEPTH_DATES[state.day]?SAN_DAILY_DEPTH_DATES[state.day].slice():state.day<DEPTH_DAY?M.route(bankFor(state),state.seed).map(q=>q.id):dailyQuestionIds(state.day,bankFor(state),state.rarityEdition>=3,state.rarityEdition);if(!state.tiered){state.rows=state.rows.map(row=>row.points?{...row,points:M.rarity(row.points).points,examplePoints:M.rarity(row.examplePoints).points}:row);state.tiered=true;persist()}if(state.inTransit){nextRound();return}if(state.idx>=7){finish();return}MesaWorld.to(M.distance(state.rows));renderRound();return}
  state={mode,day,edition:mode==='practice'?SAN_RARITY_PRACTICE:undefined,rarityEdition:mode==='practice'?undefined:SAN_SPRINT.days[day]?betaHousingDailyEdition(day,SAN_SPRINT_DAY_EDITION):day>=SAN_RARITY_START?2:undefined,seed:mode==='practice'?String(Date.now()):day,idx:0,rows:[],deadline:null,reveal:false,inTransit:false,tiered:true};
- if(mode==='practice'){state.pack=practicePack(pick);let round=livePracticeRoute(state.pack,undefined,facultyPreference);if(!round){state.pack=practicePack(0);round=livePracticeRoute(state.pack,undefined,facultyPreference)}state.edition=round.edition;state.routeIds=shufflePracticeQuestions(round.ids)}
+ if(mode==='practice'){state.pack=practicePack(pick,facultyPreference);let round=livePracticeRoute(state.pack,undefined,facultyPreference);if(!round){state.pack=practicePack(0,facultyPreference);round=livePracticeRoute(state.pack,undefined,facultyPreference)}state.edition=round.edition;state.routeIds=shufflePracticeQuestions(round.ids)}
  else{
   state.routeIds=dailyQuestionIds(state.day,bankFor(state),true,state.rarityEdition);
   if(facultyReleaseEnabled()&&state.day>='2026-12-15'){
@@ -1528,7 +1537,7 @@ function archive(){
 }
 function stats(){
  stop();const dates=Object.keys(db.results).sort().reverse(),best=Math.max(0,...dates.map(d=>M.score(db.results[d].rows)));
- const practiceTickets=(records,action,visible=()=>true)=>Object.values(records||{}).filter(r=>Number.isInteger(r.pack)&&visible(r)).sort((a,b)=>a.pack-b.pack)
+ const practiceTickets=(records,action,visible=()=>true)=>Object.values(records||{}).filter(r=>Number.isInteger(r.pack)&&practiceDateUnlocked(r.pack)&&visible(r)).sort((a,b)=>a.pack-b.pack)
   .map(r=>`<li>Round ${r.pack+1} · ${M.score(r.rows)} pts<button class="btn" data-go="${action}" data-day="${r.pack}">Review</button></li>`).join('');
  const timed=practiceTickets(db.practiceBetaCategoryResults,'beta-category-ticket')+practiceTickets(db.practiceBetaFacultyResults,'beta-faculty-ticket')+practiceTickets(db.practiceBetaHousingResults,'beta-housing-ticket')+practiceTickets(db.practiceBalanceResults,'balance-ticket')+practiceTickets(db.practiceRarityResults,'rotating-ticket',r=>r.edition!==6);
  const previous=practiceTickets(db.practiceRarityResults,'rotating-ticket',r=>r.edition===6)+practiceTickets(db.practiceRefreshResults,'refresh-ticket')+practiceTickets(db.practiceDepthResults,'depth-ticket')+practiceTickets(db.practiceTimedResults,'practice-ticket');
@@ -1585,7 +1594,7 @@ $('#dialog-body').addEventListener('click',e=>{
  if(key==='rider'){editRider();return}if(key==='help'||key==='sources'){go(key);return}
  dialog.close();go(key)
 });
-$('#help').onclick=()=>info('How to play','<p><strong>Think obscure, not incorrect.</strong> Each of seven prompts has a list of valid answers. A more obscure answer earns more points and sends the trolley farther from Hepner Hall. Each point moves you 5 meters on the same track.</p><ol><li>You have 25 seconds per stop in every mode.</li><li>Type one answer and lock it in. A wrong guess doesn’t deduct time. Retry while the round clock runs. Press Enter again to use a highlighted spelling suggestion, or keep typing.</li><li>Unlimited practice has ' + PRACTICE_PACKS.length + ' fixed seven-question rounds. Expanded practice and older practice tickets are ranked separately. The daily picks seven distinct categories including professors. Everyone gets the same daily lineup; practice can shuffle the order. Scorecards compare the same round across all time. Your public username and score post automatically. Guesses stay on this browser. Only the first score for a round on this browser counts. Open a stop on your finished ticket to browse the answers and point values.</li></ol><p>Rarer answers move you farther. These are the six ticket ranks:</p>'+rarityGuide());
+$('#help').onclick=()=>info('How to play','<p><strong>Think obscure, not incorrect.</strong> Each of seven prompts has a list of valid answers. A more obscure answer earns more points and sends the trolley farther from Hepner Hall. Each point moves you 5 meters on the same track.</p><ol><li>You have 25 seconds per stop in every mode.</li><li>Type one answer and lock it in. A wrong guess doesn’t deduct time. Retry while the round clock runs. Press Enter again to use a highlighted spelling suggestion, or keep typing.</li><li>Unlimited practice has ' + availablePracticePacks().length + ' available seven-question rounds. Dated rounds unlock once their daily ride is over. Expanded practice and older practice tickets are ranked separately. The daily picks seven distinct categories including professors. Everyone gets the same daily lineup; practice can shuffle the order. Scorecards compare the same round across all time. Your public username and score post automatically. Guesses stay on this browser. Only the first score for a round on this browser counts. Open a stop on your finished ticket to browse the answers and point values.</li></ol><p>Rarer answers move you farther. These are the six ticket ranks:</p>'+rarityGuide());
 $('#sources').onclick=()=>info('Sources & scoring','<p>San Krillion is a fan-made game. Rarity points are editorial estimates, not player percentages. Only answers in the curated lists are scored. Common abbreviations and accents are accepted. Near-miss spellings get a confirmation choice. The Mesa Line is an imagined trolley route through San Diego. <a href="./assets/audio/CREDITS.txt" target="_blank" rel="noopener">Sound credit</a>.</p><ul><li><a href="https://caa.sdsu.edu/curriculum/university-catalog" target="_blank" rel="noopener">SDSU University Catalog</a></li><li><a href="https://as.sdsu.edu/union/pdfs/UnionFloorPlans.pdf" target="_blank" rel="noopener">Aztec Student Union floor plans</a></li><li><a href="'+S.map+'" target="_blank" rel="noopener">SDSU Campus Directory</a></li><li><a href="'+S.places+'" target="_blank" rel="noopener">SDSU campus landmarks</a></li><li><a href="'+S.halls+'" target="_blank" rel="noopener">SDSU housing communities</a></li><li><a href="'+S.sports+'" target="_blank" rel="noopener">SDSU athletics facilities</a></li><li><a href="https://goaztecs.com/sports/hall-of-fame/roster" target="_blank" rel="noopener">Aztec Hall of Fame</a></li><li><a href="https://www.sandiegosigmachi.org/about/honors-distinctions" target="_blank" rel="noopener">Sigma Chi alumni honors</a>, <a href="https://kappadelta.org/press-releases/kappa-delta-sorority-hosts-open-house-showcase-renovated-national-headquarters-and-museum/" target="_blank" rel="noopener">Kappa Delta honorees</a>, <a href="https://www.gammaphibeta.org/gpb/5f165ad7-3f06-4276-a8b0-7efa48343bab/Carnation-and-Honor-Roll" target="_blank" rel="noopener">Gamma Phi Beta honorees</a></li><li><a href="'+S.trolley+'" target="_blank" rel="noopener">SDSU Green Line guide</a></li></ul>');
 async function share(){
  const text=M.summary(result.day,result.rows)+(prefs.call?'\nRider: '+prefs.call:'')+'\n'+location.origin+location.pathname;
@@ -1593,6 +1602,7 @@ async function share(){
  catch{info('Your scorecard','<p>Copy this spoiler-free scorecard to share.</p><textarea aria-label="Scorecard text" readonly class="sharebox">'+html(text)+'</textarea>');const f=$('.sharebox');f.focus();f.select()}
 }
 function go(id,day){
+ if(id.endsWith('-ticket')&&!practiceDateUnlocked(Number(day)))return stats();
  switch(id){
  case'help':return $('#help').click();case'sources':return $('#sources').click();
  case'daylight':return info('San Diego daylight','<p>The route follows daylight at SDSU, regardless of your device’s time zone. The warm twilight backdrop appears at dawn and dusk. Right now: <strong>'+(Mesa.sunAngle(new Date())>=-.833?'day':'night')+'</strong>.</p>');
