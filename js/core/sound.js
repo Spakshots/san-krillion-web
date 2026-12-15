@@ -59,6 +59,8 @@ function arm(){
  }catch{}
 }
 function play(kind,points=0){
+ const onDemand=kind==='hear-trolley';
+ if(onDemand)kind='arrive';
  try{
   arm();if(!audio||!bellBuffer)return;
   const voice=()=>{
@@ -144,7 +146,7 @@ function play(kind,points=0){
    setTimeout(()=>{master.disconnect();guard?.disconnect()},Math.ceil((end+.10)*1000));
   };
   if(audio.state==='running'){voice();return true}
-  if(kind!=='arrive')audio.resume().then(()=>{if(audio.state==='running')voice()}).catch(()=>{});
+  if(onDemand||kind!=='arrive')audio.resume().then(()=>{if(audio.state==='running')voice()}).catch(()=>{});
  }catch{}
  return false;
 }

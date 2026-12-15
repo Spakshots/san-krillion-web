@@ -1075,11 +1075,9 @@ function home(focus=true){
  $('#hear-trolley').addEventListener('click',e=>{
   const button=e.currentTarget;
   // Arm synchronously on the trusted click; replay only the arrival sound, even if other cues are muted.
-  MesaSfx.arm();
   button.disabled=true;
-  const playBell=()=>{if(button.isConnected&&!dialog.open)MesaSfx.play('arrive')};
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)setTimeout(playBell,60);
-  else MesaWorld.arrive(playBell);
+  MesaSfx.play('hear-trolley');
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)MesaWorld.arrive();
   setTimeout(()=>{button.disabled=false},1610);
  });
  $('#board-form').addEventListener('submit',e=>{e.preventDefault();e.currentTarget.querySelector('.board-button')?.classList.remove('board-ready');start('daily')});homeClock();flushScores()
