@@ -36,7 +36,7 @@ function suggest(q,v){
  const key=norm(v),len=key.length;if(len<4||len>70)return [];
  const index=questionIndex(q);if(index.exact.has(key))return [];
  // Expand a familiar shorthand only when this prompt contains that real answer.
- const explicit=key==='frisbee'&&index.exact.get('ultimatefrisbee');
+ const explicit=key==='frisbee'?index.exact.get('ultimatefrisbee'):key==='eastfalls'?index.exact.get('eastfallsviewdrive'):null;
  if(explicit)return [explicit];
  let best=len>=9?2:1;
  const matches=new Set();
