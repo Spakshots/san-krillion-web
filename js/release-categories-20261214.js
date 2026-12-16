@@ -1368,7 +1368,7 @@ function ride(body,cls='',z=0){
 // Score against accepted input; display the matched database name.
 const answerLabel=row=>row.answer||row.guess||'Answer accepted';
 function renderRound(focusInput=false){
- stop();suggestions=[];suggestionKey="";chosenSuggestion=0;const q=current(),s=state;if(!q)return finish();const r=s.rows[s.idx], z=M.distance(s.rows),willWait=s.reveal&&MesaWorld.isMoving(), modeName=s.mode==='daily'?'Daily route':s.mode==='archive'?'Archive route':s.mode==='replay'?'Daily replay':'Practice route', band=questionTier(q,r?.points||0);
+ stop();suggestions=[];suggestionKey="";chosenSuggestion=0;const q=current(),s=state;if(!q)return finish();const r=s.rows[s.idx], z=M.distance(s.rows),willWait=s.reveal&&MesaWorld.isMoving(), modeName=s.mode==='dev-preview'?'Dev preview':s.mode==='daily'?'Daily route':s.mode==='archive'?'Archive route':s.mode==='replay'?'Daily replay':'Practice route', band=questionTier(q,r?.points||0);
  const prompt=`<section class="prompt-card" aria-labelledby="question">
  <h2 class="question" id="question">${html(sanPlainPrompt(q.q,s))}</h2><p class="hint" id="hint">${html(q.note)}</p></section>`;
  const dock=`<div class="answer-dock"><form class="answer-form" id="guess-form">
@@ -1383,19 +1383,19 @@ function renderRound(focusInput=false){
  <p class="guess-reveal">${r.points?'“'+html(answerLabel(r))+'”':r.reason==='time'?'Time’s up':'Stop skipped'}</p>
  <p class="score-lift"><span class="visually-hidden">+${r.points} points, ${M.rideDistance(r.points)} meters</span><span class="bigpoints" aria-hidden="true">+<b class="stamp-numeric">${r.points}</b> PTS</span><span class="gain" aria-hidden="true">${r.points?'+'+M.rideDistance(r.points)+' m':'0 m'}</span></p>
  <p class="tier-comment">${MesaEmblems.copy(r.points)}</p></div>
- <div class="missing-answer"><button type="button" class="missing-answer-toggle" aria-expanded="false" aria-controls="missing-answer-form">Missing something?</button>
+ ${s.mode!=='dev-preview'?`<div class="missing-answer"><button type="button" class="missing-answer-toggle" aria-expanded="false" aria-controls="missing-answer-form">Missing something?</button>
  <form id="missing-answer-form" class="missing-answer-form" hidden>
   <label class="visually-hidden" for="missing-answer-text">What’s missing from this question?</label>
   <div class="missing-answer-entry"><input id="missing-answer-text" name="suggestion" required minlength="3" maxlength="240" placeholder="What answer should count?" autocomplete="off" aria-describedby="missing-answer-note"><button type="submit" class="btn">Send</button></div>
   <small id="missing-answer-note">If you can, include a public source. No personal info.</small>
- </form><p class="missing-answer-status" role="status"></p></div>
+ </form><p class="missing-answer-status" role="status"></p></div>`:''}
  <div class="buttons"><button class="btn primary" id="advance" data-go="advance" data-label="${s.idx===6?'See final ticket':'Next question'}" ${willWait?'data-waiting disabled':''}>${willWait?'Rolling…':s.idx===6?'See final ticket':'Next question'}</button></div></div>`:'';
- const hud=`<div class="round-hud"><div class="round-key"><h1 class="round-label">STOP ${s.idx+1}/7</h1><span class="visually-hidden">${modeName} · ${html(zone(z)[1])}</span>${track(s)}</div>
+ const hud=`<div class="round-hud"><div class="round-key"><h1 class="round-label">${s.mode==='dev-preview'?'DEV PREVIEW · ':''}STOP ${s.idx+1}/7</h1><span class="visually-hidden">${modeName} · ${html(zone(z)[1])}</span>${track(s)}</div>
  <div class="ride-meters"><span class="score-pill" id="live-score">${M.score(s.rows)} pts</span><span class="score-pill" id="live-height">${M.distanceLabel(z)}</span></div></div>`;
  const body=s.reveal?`<div class="ride-inner">${hud}<div class="ride-space" aria-hidden="true"></div><article class="panel ride-panel ticket-revealed">${reveal}</article></div>`:`<div class="ride-inner stage-layout">${hud}${prompt}${dock}</div>`
  mount(ride(body,s.reveal?(r?.points===100?'revealing deep-ticket':'revealing'):'answering',z),s.mode==='archive'?'archive':'play',false);
  window.scrollTo(0,0);
- if(s.reveal){bindMissingAnswer(q.id);if(r?.points&&willWait)animateReward(r,band);if(!willWait&&!dialog.open)$('#advance').focus({preventScroll:true});return}
+ if(s.reveal){if(s.mode!=='dev-preview')bindMissingAnswer(q.id);if(r?.points&&willWait)animateReward(r,band);if(!willWait&&!dialog.open)$('#advance').focus({preventScroll:true});return}
  const f=$('#guess-form');f.addEventListener('submit',e=>{e.preventDefault();submit()});const entry=$('#guess');entry.addEventListener('input',clearCorrection);
  entry.addEventListener('keydown',e=>{
   if(e.key==='Enter'||e.code==='NumpadEnter'){
@@ -1529,6 +1529,7 @@ function lock(a,reason='answer',guess=''){
 function advance(){if(!state?.reveal||MesaWorld.isMoving())return;chime('advance');state.idx++;nextRound(true)}
 function finish(){
  stop();result={mode:state.mode,day:state.day,pack:state.pack,rows:state.rows.slice(),tiered:true,timedPractice:state.mode==='practice',edition:state.edition,rarityEdition:state.rarityEdition};
+ if(state.mode==='dev-preview'){showResults();return}
  if(state.mode==='daily'){db.results[state.day]={rows:result.rows,tiered:true,rarityEdition:state.rarityEdition};db.pending=null}
  else if(state.mode==='practice'){const key=state.edition===SAN_CATEGORY_PRACTICE_EDITION?'practiceBetaCategoryResults':state.edition===SAN_FACULTY_PRACTICE_EDITION?'practiceBetaFacultyResults':state.edition===SAN_BETA_PRACTICE_EDITION?'practiceBetaHousingResults':state.edition===SAN_SPRINT_EDITION?'practiceBalanceResults':state.edition>=SAN_RARITY_PRACTICE?'practiceRarityResults':state.edition===4?'practiceRefreshResults':'practiceDepthResults';db[key]??={};db[key][state.pack]=result}
  else if(state.mode==='replay'){db.replayResults??={};result=db.replayResults[state.day]??=result;}
@@ -1536,7 +1537,7 @@ function finish(){
  queueScore(result);save();showResults()
 }
 function roundKey(r){
- if(!r?.tiered||r.rows?.length!==7)return null;
+ if(!r?.tiered||r.mode==='dev-preview'||r.rows?.length!==7)return null;
  if(r.mode==='practice'&&[9,10].includes(r.edition))return null; // Keep beta faculty practice local until a fresh ranking namespace is enabled.
  if(r.mode==='practice')return Number.isInteger(r.pack)?'practice-'+(r.edition>=3?'v'+r.edition+'-':r.timedPractice?'v2-':'v1-')+(r.pack+1):null;
  return r.day&&[2,3,4,5].includes(r.rarityEdition)?'daily-v'+r.rarityEdition+'-'+r.day:r.day||null;
@@ -1690,7 +1691,8 @@ function animateScoreDisclosures(ticket,prepareStop){
 }
 function showResults(){
  stop();const r=result,n=M.score(r.rows),z=M.distance(r.rows);
- const stamp=r.mode==='daily'?'Route #'+M.number(r.day):r.mode==='archive'?'Archive #'+M.number(r.day):r.mode==='replay'?'Daily replay · '+practiceDateText(r.day):Number.isInteger(r.pack)?practiceDisplayName(r.pack):'Practice';
+ const preview=r.mode==='dev-preview';
+ const stamp=preview?'Dev preview · '+practiceDateText(r.day):r.mode==='daily'?'Route #'+M.number(r.day):r.mode==='archive'?'Archive #'+M.number(r.day):r.mode==='replay'?'Daily replay · '+practiceDateText(r.day):Number.isInteger(r.pack)?practiceDisplayName(r.pack):'Practice';
  MesaWorld.to(z);mount(ride(`<div class="result-inner run-shell"><article class="run-ticket simple-ticket" aria-labelledby="run-title">
   <div class="scorecard-brand"><span class="score-wordmark">San Krillion</span><span class="simple-route">${stamp}</span></div>
   <header class="simple-score"><div><h1 id="run-title">${n}<span> pts</span></h1></div>
@@ -1698,7 +1700,8 @@ function showResults(){
   ${roundKey(r)?'<details class="leaderboard" id="leaderboard"><summary>Leaderboard</summary><div class="score-disclosure-body"><p class="leaderboard-note" id="leaderboard-note">Loading this round…</p><ol id="leaderboard-scores"></ol></div></details>':''}
   ${r.mode==='practice'&&[SAN_FACULTY_PRACTICE_EDITION,SAN_CATEGORY_PRACTICE_EDITION].includes(r.edition)?'<p class="caption">Faculty practice · unranked</p>':''}
   ${routeLog(r)}
-  <footer class="simple-actions">${r.mode==='practice'?`<button class="btn primary" data-go="${facultyReleaseEnabled()&&![SAN_FACULTY_PRACTICE_EDITION,SAN_CATEGORY_PRACTICE_EDITION].includes(r.edition)?'ranked-practice-next':'practice'}"${Number.isInteger(r.pack)?` data-day="${(r.pack+1)%PRACTICE_PACKS.length}"`:''}>Next practice</button>`:''}<button class="btn share-score-trigger" data-go="share" aria-haspopup="dialog">Share scorecard</button><button class="btn ${r.mode==='practice'?'quiet':'primary quiet'}" data-go="home">Back to campus</button></footer>
+  ${preview?'<p class="caption" id="dev-preview-replay-status" role="status">No scores saved or posted.</p>':''}
+  <footer class="simple-actions">${r.mode==='practice'?`<button class="btn primary" data-go="${facultyReleaseEnabled()&&![SAN_FACULTY_PRACTICE_EDITION,SAN_CATEGORY_PRACTICE_EDITION].includes(r.edition)?'ranked-practice-next':'practice'}"${Number.isInteger(r.pack)?` data-day="${(r.pack+1)%PRACTICE_PACKS.length}"`:''}>Next practice</button>`:''}${preview?'<button class="btn primary" data-go="dev-preview-again">Play again</button>':'<button class="btn share-score-trigger" data-go="share" aria-haspopup="dialog">Share scorecard</button>'}<button class="btn ${r.mode==='practice'?'quiet':'primary quiet'}" data-go="home">Back to campus</button></footer>
  </article></div>`,'ride-results',z),r.mode==='archive'?'archive':'play');
  SanShareCard.warm();
  const prepareStop=details=>{const row=r.rows[Number(details.dataset.stop)];mountAnswerExplorer(details,forQuestion(r,row?.id))};
@@ -1846,13 +1849,43 @@ async function renderDevRiderCount(record,slot){
   const count=document.createElement('small');count.dataset.devRiderCount='';count.textContent=data.count.toLocaleString('en-US')+(data.count===1?' rider':' riders');slot.append(count);
  }catch{}
 }
+function devPreviewDate(day){
+ const next=new Date(day+'T12:00:00Z');next.setUTCDate(next.getUTCDate()+1);
+ return next.toISOString().slice(0,10);
+}
+async function openDevPreview(button,status){
+ const session=getDevSession();
+ if(!session)return showDeveloperUnlock('Unlock Dev to preview.');
+ button.disabled=true;
+ try{
+  const data=await fetchDevStats({action:'stats',session:session.token});
+  if(!button.isConnected||getDevSession()?.token!==session.token)return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(data.today?.day))throw Error('Preview unavailable.');
+  const day=devPreviewDate(data.today.day),ids=depthIds(day);
+  const next={mode:'dev-preview',day,rarityEdition:SAN_DAILY_DEPTH_EDITION,seed:day,idx:0,rows:[],deadline:null,reveal:false,inTransit:false,tiered:true,routeIds:ids?.slice()};
+  if(!Array.isArray(ids)||ids.length!==7||new Set(ids).size!==7||!ids.every(id=>forQuestion(next,id)?.a?.length)){
+   status.textContent='Tomorrow’s route is not ready to preview.';return;
+  }
+  if(dialog.open)dialog.close();
+  if(prefs.sound)MesaSfx.arm();
+  stop();state=next;nextRound();MesaWorld.depart?.();chime('depart');
+ }catch(error){
+  if(!button.isConnected)return;
+  if(error.status===401){showDeveloperUnlock('Dev locked. Enter the password again.');return}
+  status.textContent='Preview unavailable right now. Try again.';
+ }finally{if(button.isConnected)button.disabled=false}
+}
+function replayDevPreview(){
+ return openDevPreview($('[data-go="dev-preview-again"]'),$('#dev-preview-replay-status'));
+}
 function mountDeveloperStats(data){
  const clean=row=>row&&/^\d{4}-\d{2}-\d{2}$/.test(row.day)&&Number.isInteger(row.runs)&&row.runs>=0&&['average','best'].every(k=>row[k]===null||(Number.isInteger(row[k])&&row[k]>=0&&row[k]<=700))&&Number.isInteger(row.high)&&row.high>=0;
  if(!clean(data.today)||!Array.isArray(data.last7)||data.last7.length!==7||!data.last7.every(clean))throw Error('Dev stats are unavailable.');
  const stat=num=>num===null?'—':num.toLocaleString('en-US');
  const label=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric'});
  const recent=data.last7.slice(1).map(row=>`<li><span>${label.format(new Date(row.day+'T12:00:00Z'))}</span><strong>${stat(row.runs)}</strong></li>`).join('');
- info('Dev stats',`<section class="dev-stats" aria-label="Private daily ride stats"><div class="dev-count"><strong>${stat(data.today.runs)}</strong><span>Completed daily runs today</span></div><p class="caption">Posted scores, not unique visitors · San Diego time</p><label class="dev-choice"><input type="checkbox" id="dev-show-scorecard-counts"${devCountsEnabled()?' checked':''}> Show rider counts on my scorecards</label><dl class="dev-metrics"><div><dt>Average</dt><dd>${stat(data.today.average)}</dd></div><div><dt>Best score</dt><dd>${stat(data.today.best)}</dd></div><div><dt>450+ points</dt><dd>${stat(data.today.high)}</dd></div></dl><h3>Previous six days</h3><ol class="dev-stats-days">${recent}</ol><button type="button" class="linklike dev-lock" id="dev-lock">Lock Dev on this browser</button></section>`);
+ info('Dev stats',`<section class="dev-stats" aria-label="Private daily ride stats"><div class="dev-count"><strong>${stat(data.today.runs)}</strong><span>Completed daily runs today</span></div><p class="caption">Posted scores, not unique visitors · San Diego time</p><div class="buttons"><button type="button" class="btn" id="dev-preview">Preview tomorrow’s ride</button></div><p class="caption" id="dev-preview-status" role="status">Unlimited tries. No scores saved or posted.</p><label class="dev-choice"><input type="checkbox" id="dev-show-scorecard-counts"${devCountsEnabled()?' checked':''}> Show rider counts on my scorecards</label><dl class="dev-metrics"><div><dt>Average</dt><dd>${stat(data.today.average)}</dd></div><div><dt>Best score</dt><dd>${stat(data.today.best)}</dd></div><div><dt>450+ points</dt><dd>${stat(data.today.high)}</dd></div></dl><h3>Previous six days</h3><ol class="dev-stats-days">${recent}</ol><button type="button" class="linklike dev-lock" id="dev-lock">Lock Dev on this browser</button></section>`);
+ $('#dev-preview').addEventListener('click',event=>openDevPreview(event.currentTarget,$('#dev-preview-status')));
  const box=$('#dev-show-scorecard-counts');
  box.addEventListener('change',()=>setDevCounts(box.checked));
  $('#dev-lock').addEventListener('click',()=>{
@@ -1986,6 +2019,7 @@ async function share(){
 function go(id,day){
  if(id.endsWith('-ticket')&&!practiceDateUnlocked(Number(day)))return stats();
  switch(id){
+ case'dev-preview-again':return replayDevPreview();
  case'help':return $('#help').click();case'sources':return $('#sources').click();
  case'daylight':return info('San Diego daylight','<p>The route follows daylight at SDSU, regardless of your device’s time zone. The warm twilight backdrop appears at dawn and dusk. Right now: <strong>'+(Mesa.sunAngle(new Date())>=-.833?'day':'night')+'</strong>.</p>');
  case'home':return home();case'daily':return start('daily');case'practice':return start('practice',today(),day===undefined?undefined:Number(day));case'replay':return start('replay',result?.day||today());
