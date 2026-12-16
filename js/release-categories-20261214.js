@@ -26,12 +26,12 @@ function currentPlate(){
  const join=loadPlate(phase==='Day'?'route-join-day.webp':'route-join-sunset.webp');
  const cached=atlases.get(phase);
  if(cached&&(cached.joined||!join.naturalWidth))return cached;
- if(!join.naturalWidth&&phase==='Sunset')return base;
  const scene=document.createElement('canvas');scene.width=base.naturalWidth;scene.height=base.naturalHeight;
  const paint=scene.getContext('2d');paint.drawImage(base,0,0);
  if(join.naturalWidth)paint.drawImage(join,1216,0);
  if(phase==='Day')liftDaySky(paint,scene.width,scene.height);
- const plate={source:scene,naturalWidth:scene.width,naturalHeight:scene.height,joined:!!join.naturalWidth};
+ const foreground=phase==='Sunset'?separateSunsetClouds(paint,scene.width,scene.height):null;
+ const plate={source:scene,foreground,naturalWidth:scene.width,naturalHeight:scene.height,joined:!!join.naturalWidth};
  atlases.set(phase,plate);
  return plate;
 }
@@ -72,6 +72,68 @@ function liftDaySky(paint,width,height){
   }
  }
  paint.putImageData(frame,0,0);
+}
+// Sample clear sky near the painted wisps. Keep the source foreground
+// separate so drifting clouds are behind the tower, palms and roofline.
+function separateSunsetClouds(paint,width,height){
+ const cap=Math.min(height,300),frame=paint.getImageData(0,0,width,cap),pixels=frame.data;
+ const matte=document.createElement('canvas');matte.width=width;matte.height=height;
+ const mc=matte.getContext('2d');mc.drawImage(paint.canvas,0,0);
+ const mask=mc.getImageData(0,0,width,cap),mp=mask.data,step=56,cols=Math.ceil(width/step)+1;
+ const skyPixel=(r,g,b)=>smooth((b-g-26)/17)*smooth((b-106)/23)*smooth((b-r+99)/30)*smooth((r-60)/18)*smooth((137-g)/19);
+ const ceiling=new Float32Array(width);
+ let segment=0;
+ for(let x=0;x<width;x++){
+  while(segment<DAY_HORIZON.length-2&&x>DAY_HORIZON[segment+1][0])segment++;
+  const [l,lo]=DAY_HORIZON[segment],[r,hi]=DAY_HORIZON[segment+1];
+  ceiling[x]=lo+(hi-lo)*(x-l)/(r-l);
+ }
+ const samples=new Array(cols*cap);
+ for(let y=0;y<cap;y+=4)for(let col=0;col<cols;col++){
+  const preferred=[],spare=[];
+  for(let k=-56;k<=56;k+=7)for(let dy=-4;dy<=4;dy+=4){
+   const x=col*step+k,q=y+dy;if(x<0||x>=width||q<0||q>=cap||q>ceiling[x])continue;
+   const i=4*(q*width+x),r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+   if(skyPixel(r,g,b)<.92)continue;
+   (b-r>3?preferred:spare).push([r,g,b]);
+  }
+  const pool=preferred.length>=5?preferred:spare;
+  if(pool.length>=5){pool.sort((a,b)=>a[0]-b[0]);samples[y*cols+col]=pool[Math.floor(pool.length*.35)]}
+ }
+ for(let y=0;y<cap;y++)for(let x=0;x<width;x++){
+  const i=4*(y*width+x),r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+  const key=skyPixel(r,g,b)*smooth((Math.min(cap,ceiling[x]+5)-y)/12)*smooth((2790-x)/280);
+  if(key<.015)continue;
+  mp[i+3]=Math.round(255*(1-key));
+  const col=Math.floor(x/step),row=y-y%4,next=Math.min(row+4,cap-1-(cap-1)%4);
+  const u=x/step-col,v=(y-row)/4;
+  const a=samples[row*cols+col],bb=samples[row*cols+col+1],cc=samples[next*cols+col],d=samples[next*cols+col+1];
+  const left=a&&cc?a.map((n,j)=>lerp(n,cc[j],v)):a||cc;
+  const right=bb&&d?bb.map((n,j)=>lerp(n,d[j],v)):bb||d;
+  const fill=left&&right?left.map((n,j)=>lerp(n,right[j],u)):left||right;
+  if(!fill)continue;
+  const fade=key*smooth((r-fill[0]-5)/19)*smooth(y/14)*.97;
+  for(let j=0;j<3;j++){
+   pixels[i+j]=Math.round(lerp(pixels[i+j],fill[j],fade));
+   mp[i+j]=pixels[i+j];
+  }
+ }
+ paint.putImageData(frame,0,0);mc.putImageData(mask,0,0);
+ return {source:matte,naturalWidth:width};
+}
+function paintSunsetClouds(t,top){
+ const mobile=compactScene(),n=mobile?3:4;
+ for(let i=0;i<n;i++){
+  const x=dayCloudX(t*.83,i,distance),y=Math.max(0,top)*.28+h*(.057+i*.059);
+  const s=(.97+(i%3)*.19)*(mobile?1.19:1.65),path=SKY_CLOUDS[(i+1)%3];
+  c.globalAlpha=(mobile?.47:.53)-i*.035;
+  poly(path.map(([u,v])=>[x+u*s,y+v*s*.65]),'#eaa4bd');
+  c.globalAlpha=.25;
+  poly(path.map(([u,v])=>[x+5+u*s*.78,y+v*s*.47+1]),'#ffc5b1');
+  c.globalAlpha=.17;
+  box(x+s*9,y+s*9,29*s,1.4*s,'#f29baf');
+ }
+ c.globalAlpha=1;
 }
 function sceneTime(now){
  const sun=Mesa.sunAngle(now);
@@ -250,13 +312,6 @@ function paintDayClouds(t){
 function skylineMotion(t){
  const reduce=mq.matches, weatherLight=Math.max(day,dusk*.90);
  if(weatherLight>.24){
-  const a=(weatherLight-.20)*.49;
-  if(phase!=='Day')for(let i=0;i<3;i++){
-   const speed=2.8+i*.63,span=w+160,x=inRange(w*(.17+i*.38)+52+t*speed-distance*(.032+i*.018),span)-74;
-   const y=h*(.105+i*.060)+(reduce?0:Math.sin(t*.31+i)*1.8),s=1.18+i*.22;
-   c.globalAlpha=a*(i===1?.67:1);poly(SKY_CLOUDS[i].map(([u,v])=>[x+u*s,y+v*s]),color([255,246,223],[255,173,155],dusk));
-   c.globalAlpha=a*.46;box(x+8,y+13*s,31*s,2*s,color([222,199,223],[179,95,135],dusk));box(x+25,y+7*s,12*s,s,color([255,249,223],[255,202,157],dusk));
-  }
   const flock=!reduce&&weatherLight>.56?Mesa.skyWindow(t,'flock',weatherSeed):null;
   if(flock){
    const f=flock.t,k=flock.k,direction=k%2===0?1:-1,a=(weatherLight-.12)*Math.min(1,f*15,(1-f)*14),spread=11+rnd(k+91)*4;
@@ -699,18 +754,17 @@ function frame(ts){
    c.globalAlpha=1
   }
   if(sunsetSkyBuffer&&top>0){
-   // Extend only the painted zenith into the extra space; the hall stays
-   // opaque and keeps its proportions. At the join use the exact art row.
-   const cap=Math.round(top);
-   if(cap>0){
-    c.drawImage(current.source||current,srcX,0,view,1,0,0,w,cap);
-    const edge=c.createLinearGradient(0,0,0,cap);
-    edge.addColorStop(0,color(skyRGB(0),skyRGB(0),0));
-    edge.addColorStop(1,'rgba(100,67,156,0)');
-    box(0,0,w,cap,edge);
-   }
+   // Fill the headroom with sky color only. Stretching a source row
+   // copied the first pixels of the palms into tall vertical stripes.
+   const cap=Math.round(top),edge=c.createLinearGradient(0,0,0,Math.max(1,cap));
+   edge.addColorStop(0,'#64439c');edge.addColorStop(1,'#67469d');
+   box(0,0,w,cap,edge);
   }
   layer(current,1);
+  if(phase==='Sunset'&&current.foreground){
+   paintSunsetClouds(mq.matches?0:ts/1000,top);
+   layer(current.foreground,1);
+  }
   scenery={srcX,view,top,ht:destH};
  }
  const earth=color([65,41,58],[126,102,94],day),surface=color([95,62,77],[172,137,116],day);
@@ -1288,7 +1342,7 @@ function nextRound(focusInput=false){
 }
 const DEC14_PAVILION_ANSWERS=[{"names":["Ellen Ochoa Pavilion","Ochoa Pavilion","West Commons"],"points":72,"source":"https://president.sdsu.edu/task-force-groups/honorary-namings"},{"names":["Charles B. Bell Jr. Pavilion","Charles B. Bell Pavilion","Charles Bell Pavilion","Bell Pavilion","East Commons"],"points":76,"source":"https://president.sdsu.edu/task-force-groups/honorary-namings"}];
 function forQuestion(r,id){
- const q=SAN_GREEK_ALIASES.enrich(checkedDepthQuestion(r,id)||scoredQuestion(bankFor(r).find(q=>q.id===id),r));
+ const q=SanCollegeDining.enrich(SAN_GREEK_ALIASES.enrich(checkedDepthQuestion(r,id)||scoredQuestion(bankFor(r).find(q=>q.id===id),r)));
  if(!q||r.mode==='practice'||r.day!=='2026-12-14'||id!=='campus2')return q;
  return {...q,a:[...q.a,...DEC14_PAVILION_ANSWERS]};
 }
@@ -1543,7 +1597,7 @@ function mountAnswerExplorer(details,q){
  if(!q){panel.textContent='No answer list is available for this older stop.';return}
  const {browse,counts,pageSize}=SanAnswerExplorer,totals=counts(q);
  const groups=displayTierGroups(q.sprint?SAN_SPRINT.tiers:M.TIERS);
- let tier=0,limit=pageSize;
+ let tier=0,hits=[],shown=0;
  const label='Search answers at stop '+(Number(details.dataset.stop)+1);
  const sources=[...new Set([q.src,...(q.extraSources||[])])].filter(url=>typeof url==='string'&&url.startsWith('https://'));
  function sourceName(url){
@@ -1567,24 +1621,30 @@ function mountAnswerExplorer(details,q){
  }
  panel.innerHTML=`<div class="answer-categories" role="group" aria-label="Filter answers by points"><button type="button" data-tier="0" aria-pressed="true">All <span>${q.a.length}</span></button>${groups.slice().reverse().map(b=>{const n=b.values.reduce((sum,p)=>sum+(totals.get(p)||0),0);return `<button type="button" data-tier="${b.points}" aria-pressed="false" ${n?'':'disabled'} style="--answer-ink:${b.color}" title="${b.pointsLabel} points">${b.name} <span>${n}</span></button>`}).join('')}</div>
   <input type="search" class="answer-search" placeholder="Search answers…" aria-label="${label}" autocomplete="off">
-  <p class="answer-count" role="status"></p><ul class="explorer-list" aria-label="Accepted answers"></ul>
-  <button type="button" class="linklike explorer-more" hidden>Show more</button>
+  <p class="answer-count" role="status"></p><ul class="explorer-list" tabindex="0" aria-label="Accepted answers"></ul>
   ${sources.length?`<details class="explorer-sources"><summary>Sources</summary><div class="score-disclosure-body"><div>${sources.map(url=>`<a href="${html(url)}" target="_blank" rel="noopener">${html(sourceName(url))}</a>`).join('')}</div></div></details>`:''}`;
- const field=panel.querySelector('input'),list=panel.querySelector('.explorer-list'),msg=panel.querySelector('.answer-count'),more=panel.querySelector('.explorer-more');
+ const field=panel.querySelector('input'),list=panel.querySelector('.explorer-list'),msg=panel.querySelector('.answer-count');
+ function append(){
+  if(shown>=hits.length)return;
+  const next=hits.slice(shown,shown+pageSize*2);
+  list.insertAdjacentHTML('beforeend',next.map(x=>`<li style="--answer-ink:${x.band.color}"><span>${html(x.name)}${x.note?`<small>${html(x.note)}${x.archive?' · 2020–21 catalog':''}</small>`:''}</span><strong>+${x.band.points}<span class="visually-hidden"> points</span></strong></li>`).join(''));
+  shown+=next.length;
+ }
  function draw(){
   const category=groups.find(b=>b.points===tier);
-  const found=browse(q,category?.values||0,field.value,limit);
-  msg.textContent=(found.total===0?'No matching answers':found.total<=limit?`${found.total} accepted answer${found.total===1?'':'s'}`:`Showing ${found.rows.length} of ${found.total} answers`)+(category&&found.total?' · '+category.name+' · '+category.pointsLabel+' pts':'');
-  list.innerHTML=found.rows.map(x=>`<li style="--answer-ink:${x.band.color}"><span>${html(x.name)}${x.note?`<small>${html(x.note)}${x.archive?' · 2020–21 catalog':''}</small>`:''}</span><strong>+${x.band.points}<span class="visually-hidden"> points</span></strong></li>`).join('');
-  more.hidden=found.total<=limit;
+  const found=browse(q,category?.values||0,field.value,Infinity);
+  hits=found.rows;shown=0;list.replaceChildren();list.scrollTop=0;append();
+  msg.textContent=(found.total===0?'No matching answers':`${found.total} accepted answer${found.total===1?'':'s'}`)+(category&&found.total?' · '+category.name+' · '+category.pointsLabel+' pts':'');
  }
+ list.addEventListener('scroll',()=>{
+  if(list.scrollHeight-list.scrollTop-list.clientHeight<Math.max(160,list.clientHeight))append();
+ },{passive:true});
  panel.querySelector('.answer-categories').addEventListener('click',e=>{
-  const b=e.target.closest('[data-tier]');if(!b)return;tier=Number(b.dataset.tier);limit=pageSize;list.scrollTop=0;
+  const b=e.target.closest('[data-tier]');if(!b)return;tier=Number(b.dataset.tier);
   for(const el of panel.querySelectorAll('[data-tier]'))el.setAttribute('aria-pressed',String(el===b));
   draw()
  });
- field.addEventListener('input',()=>{limit=pageSize;list.scrollTop=0;draw()});
- more.addEventListener('click',()=>{const old=limit;limit+=pageSize;draw();const next=list.children[old];if(next){next.tabIndex=-1;next.focus({preventScroll:true});next.scrollIntoView({block:'nearest'})}});
+ field.addEventListener('input',draw);
  draw()
 }
 function animateScoreDisclosures(ticket,prepareStop){
