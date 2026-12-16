@@ -1117,7 +1117,33 @@ function checkedDepthQuestion(r,id){
  if(!p||p.edits.some(([i,name])=>q.a[i]?.names[0]!==name))return q;
  const a=q.a.slice();
  for(const [i,,points,names] of p.edits)a[i]={...a[i],points,names:names||a[i].names};
- const adjusted={...q,q:p.prompt,tag:p.tag,a:[...a,...p.add]};dec16Scored.set(id,adjusted);return adjusted;
+ const bank=id=>WEEK_BANK.find(item=>item.id===id)?.a||[];
+ const known=bank('sprint-aztec-athlete');
+ let extra=[];
+ if(p.pool==='venues'){
+  extra=bank('spring-weekend-indoor-concert-venues')
+   .filter(row=>row.names[0]!=='Panama 66 Jazz Nights')
+   .map(row=>({...row,source:'https://www.sandiego.org/things-to-do/article/indoor-live-music-venues-in-san-diego'}));
+ }else if(p.pool==='athletes'){
+  const roster=known.filter(row=>/^https:\/\/goaztecs\.com\/sports\/(?:football|baseball|(?:wo)?mens-basketball)\/roster(?:[/?]|$)/i.test(row.source||'')
+   ||/^https:\/\/goaztecs\.com\/(?:2023-football-record-book-pdf|womens-basketball-record-book)(?:[/?]|$)/i.test(row.source||'')
+   ||/^(?:Baseball|Football) 20\d{2}(?: |$)/i.test(row.note||''));
+  const history=['spring-baseball-big-league-alums','spring-pro-baseball-2026','spring-baseball-california-draftees','spring-baseball-drafted-pitchers','spring-baseball-alltime-pitching','spring-baseball-career-home-runs','spring-baseball-career-steals','spring-baseball-all-america','spring-baseball-freshman-all-america'];
+  const familiar=new Map(Object.entries({'tony gwynn':10,'marshall faulk':10,'ty france':30,'stephen strasburg':20,'rashaad penny':30,'donnel pumphrey':30,'matt araiza':30}));
+  extra=[...bank('sprint-aztec-football'),...history.flatMap(bank),...roster]
+   .map(row=>({...row,points:familiar.get(M.norm(row.names[0]))??(row.points===85?85:60)}));
+  extra.unshift({names:['Tony Gwynn','Mr. Padre','Tony Gwynn Sr.'],points:10,source:'https://goaztecs.com/sports/baseball'},
+   {names:['Stephen Strasburg','Strasburg'],points:20,source:'https://goaztecs.com/sports/baseball'});
+ }
+ if(p.pool){
+  const used=new Set(a.flatMap(row=>row.names.map(M.norm)));
+  for(const row of [...p.add,...extra]){
+   if(used.has(M.norm(row.names[0])))continue;
+   const names=row.names.filter(name=>{const k=M.norm(name);if(!k||used.has(k))return false;used.add(k);return true});
+   if(names.length)a.push({...row,names,points:Math.min(85,row.points)});
+  }
+ }else a.push(...p.add);
+ const adjusted={...q,q:p.prompt,note:p.note??q.note,tag:p.tag,a};dec16Scored.set(id,adjusted);return adjusted;
 }
 const bankFor=r=>r.mode==='practice'?(r.edition>=4?WEEK_BANK:r.edition===3?BANK_V3:BANK):(r.day>=DEPTH_DAY?WEEK_BANK:BANK);
 const questionTier=(q,n)=>q?.sprint?SAN_SPRINT.tier(n):M.badge(n);
