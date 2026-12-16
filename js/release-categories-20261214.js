@@ -132,32 +132,32 @@ function doorsOpen(ts){
  if(mq.matches)return ts<=doorsUntil?1:0;
  return smooth((ts-doorsSince)/148)*(1-smooth((ts-doorsUntil)/180));
 }
-function coach(x,y,rolling,open=0){
- c.save();c.translate(Math.round(x),Math.round(y));
+function coach(x,y,rolling,open=0,ctx=c,rect=box,shape=poly,daylight=day){
+ ctx.save();ctx.translate(Math.round(x),Math.round(y));
  // The trolley sprite never tilts: both bogies stay level on the rail.
- box(-66,-6,131,6,'#231427');box(-47,-1,18,3,'#231427');box(29,-1,18,3,'#231427');box(-45,0,13,4,'#40243c');box(31,0,13,4,'#40243c');
- poly([[-68,-7],[-68,-28],[-62,-36],[-51,-42],[53,-42],[61,-37],[68,-29],[68,-7]],'#35172c');
- poly([[-65,-9],[-65,-27],[-59,-34],[-48,-39],[51,-39],[58,-35],[65,-28],[65,-9]],'#bd273b');
- box(-62,-34,125,2,'#e87462');box(-60,-31,120,15,'#d94951');
- box(-61,-14,122,5,'#8d2237');box(-65,-17,131,2,'#f39770');
- box(-60,-9,121,2,'#5e2840');box(-50,-41,101,2,'#ec8b68');
- box(-13,-38,26,26,'#971e39');
+ rect(-66,-6,131,6,'#231427');rect(-47,-1,18,3,'#231427');rect(29,-1,18,3,'#231427');rect(-45,0,13,4,'#40243c');rect(31,0,13,4,'#40243c');
+ shape([[-68,-7],[-68,-28],[-62,-36],[-51,-42],[53,-42],[61,-37],[68,-29],[68,-7]],'#35172c');
+ shape([[-65,-9],[-65,-27],[-59,-34],[-48,-39],[51,-39],[58,-35],[65,-28],[65,-9]],'#bd273b');
+ rect(-62,-34,125,2,'#e87462');rect(-60,-31,120,15,'#d94951');
+ rect(-61,-14,122,5,'#8d2237');rect(-65,-17,131,2,'#f39770');
+ rect(-60,-9,121,2,'#5e2840');rect(-50,-41,101,2,'#ec8b68');
+ rect(-13,-38,26,26,'#971e39');
  const doorShift=Math.round(open*10),doorsWidth=22-doorShift*2;
- box(-11,-35,22,25,'#302133');
- if(doorShift)box(-doorShift,-29,doorShift*2,17,'#9b614d');
- box(-11,-35,Math.ceil(doorsWidth/2),21,'#e25a55');box(11-Math.floor(doorsWidth/2),-35,Math.floor(doorsWidth/2),21,'#e25a55');
- if(!doorShift)box(-1,-35,2,23,'#88213c');
- else box(-doorShift,-12,2*doorShift,2,'#d09a72');
+ rect(-11,-35,22,25,'#302133');
+ if(doorShift)rect(-doorShift,-29,doorShift*2,17,'#9b614d');
+ rect(-11,-35,Math.ceil(doorsWidth/2),21,'#e25a55');rect(11-Math.floor(doorsWidth/2),-35,Math.floor(doorsWidth/2),21,'#e25a55');
+ if(!doorShift)rect(-1,-35,2,23,'#88213c');
+ else rect(-doorShift,-12,2*doorShift,2,'#d09a72');
  for(const u of doorShift>1?cabinWindows:[-55,-41,-27,-9,2,16,30,44]){
-  box(u,-31,11,11,'#452942');box(u+1,-30,9,9,day>.45?'#596c81':'#fbcb83');
-  box(u+1,-29,8,1,day>.45?'#a5babd':'#ffe2ac');
+  rect(u,-31,11,11,'#452942');rect(u+1,-30,9,9,daylight>.45?'#596c81':'#fbcb83');
+  rect(u+1,-29,8,1,daylight>.45?'#a5babd':'#ffe2ac');
  }
- box(-64,-29,4,12,'#734857');box(60,-29,4,11,'#b37a79');box(63,-14,3,3,day>.6?'#ffd9a0':'#fff1bd');
- box(-67,-13,3,3,'#f17d81');box(-57,-7,8,2,'#d49689');box(51,-7,8,2,'#d49689');
- box(-34,-39,14,2,'#ffd39c');box(26,-39,14,2,'#f2b482');
- poly([[-9,-42],[0,-53],[6,-53],[0,-43]],'#533447');box(-2,-55,15,2,'#8c697b');
- if(rolling){for(let i=0;i<10;i++){const d=((performance.now()/(18+i)+i*5)%27);box(-66-d,3+rnd(i+97)*7,2,1,i%3?'#c3937d83':'#ffc97abd')}}
- c.restore()
+ rect(-64,-29,4,12,'#734857');rect(60,-29,4,11,'#b37a79');rect(63,-14,3,3,daylight>.6?'#ffd9a0':'#fff1bd');
+ rect(-67,-13,3,3,'#f17d81');rect(-57,-7,8,2,'#d49689');rect(51,-7,8,2,'#d49689');
+ rect(-34,-39,14,2,'#ffd39c');rect(26,-39,14,2,'#f2b482');
+ shape([[-9,-42],[0,-53],[6,-53],[0,-43]],'#533447');rect(-2,-55,15,2,'#8c697b');
+ if(rolling){for(let i=0;i<10;i++){const d=((performance.now()/(18+i)+i*5)%27);rect(-66-d,3+rnd(i+97)*7,2,1,i%3?'#c3937d83':'#ffc97abd')}}
+ ctx.restore()
 }
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 const themeMeta=document.querySelector('meta[name="theme-color"]');
@@ -790,7 +790,12 @@ size();document.addEventListener('visibilitychange',()=>{if(document.visibilityS
 function to(target){target=clamp(target,0,3500);if(motion&&motion.to===target)return Math.max(0,Math.ceil(until-performance.now()));
  const delta=Math.abs(target-distance);if(delta<.2||mq.matches){distance=target;motion=null;until=0;return 0}
  const ms=clamp(550+delta*1.35,690,1530),now=performance.now();until=now+ms;motion={from:distance,to:target,start:now,ms};return ms}
-return {to,arrive(bell){if(!mq.matches){arrivalAt=performance.now();arrivalBell=typeof bell==='function'?bell:null}},depart(){if(!mq.matches)departureAt=performance.now()},view(v){const previous=mode;mode=v;if(v==='home'){if(previous!=='home')fillArrivalSeats();burst=null;departureAt=null}else{arrivalAt=null;arrivalBell=null;platformReadyAt=null;resetWalkerDrag()}},isMoving:()=>!!motion,feedback(points,ink,score){burst={points,ink,score,at:performance.now()}}};
+function shareCoach(ctx,x,y,scale){
+ const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
+ const shape=(points,color)=>{ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=color;ctx.fill()};
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);coach(0,0,false,0,ctx,rect,shape,0);ctx.restore();
+}
+return {to,shareCoach,arrive(bell){if(!mq.matches){arrivalAt=performance.now();arrivalBell=typeof bell==='function'?bell:null}},depart(){if(!mq.matches)departureAt=performance.now()},view(v){const previous=mode;mode=v;if(v==='home'){if(previous!=='home')fillArrivalSeats();burst=null;departureAt=null}else{arrivalAt=null;arrivalBell=null;platformReadyAt=null;resetWalkerDrag()}},isMoving:()=>!!motion,feedback(points,ink,score){burst={points,ink,score,at:performance.now()}}};
 })();
 
 /* SDSU published bed capacity, not live occupancy. Activated per release; new score editions keep prior results. */
@@ -1624,8 +1629,9 @@ function showResults(){
   ${roundKey(r)?'<details class="leaderboard" id="leaderboard"><summary>Leaderboard</summary><div class="score-disclosure-body"><p class="leaderboard-note" id="leaderboard-note">Loading this round…</p><ol id="leaderboard-scores"></ol></div></details>':''}
   ${r.mode==='practice'&&[SAN_FACULTY_PRACTICE_EDITION,SAN_CATEGORY_PRACTICE_EDITION].includes(r.edition)?'<p class="caption">Faculty practice · unranked</p>':''}
   ${routeLog(r)}
-  <footer class="simple-actions">${r.mode==='practice'?`<button class="btn primary" data-go="${facultyReleaseEnabled()&&![SAN_FACULTY_PRACTICE_EDITION,SAN_CATEGORY_PRACTICE_EDITION].includes(r.edition)?'ranked-practice-next':'practice'}"${Number.isInteger(r.pack)?` data-day="${(r.pack+1)%PRACTICE_PACKS.length}"`:''}>Next practice</button>`:r.mode==='daily'?'<button class="btn" data-go="share">Copy scorecard</button>':''}<button class="btn ${r.mode==='practice'?'quiet':'primary quiet'}" data-go="home">Back to campus</button></footer>
+  <footer class="simple-actions">${r.mode==='practice'?`<button class="btn primary" data-go="${facultyReleaseEnabled()&&![SAN_FACULTY_PRACTICE_EDITION,SAN_CATEGORY_PRACTICE_EDITION].includes(r.edition)?'ranked-practice-next':'practice'}"${Number.isInteger(r.pack)?` data-day="${(r.pack+1)%PRACTICE_PACKS.length}"`:''}>Next practice</button>`:''}<button class="btn share-score-trigger" data-go="share" aria-haspopup="dialog">Share scorecard</button><button class="btn ${r.mode==='practice'?'quiet':'primary quiet'}" data-go="home">Back to campus</button></footer>
  </article></div>`,'ride-results',z),r.mode==='archive'?'archive':'play');
+ SanShareCard.warm();
  const prepareStop=details=>{const row=r.rows[Number(details.dataset.stop)];mountAnswerExplorer(details,forQuestion(r,row?.id))};
  for(const details of main.querySelectorAll('.stop-entry'))details.addEventListener('toggle',()=>{if(details.open)prepareStop(details)});
  animateScoreDisclosures($('.simple-ticket'),prepareStop);
@@ -1856,9 +1862,46 @@ $('#dialog-body').addEventListener('click',e=>{
 $('#help').onclick=()=>info('How to play','<p><strong>Think obscure, not incorrect.</strong> Each of seven prompts has a list of valid answers. A more obscure answer earns more points and sends the trolley farther from Hepner Hall. Each point moves you 5 meters on the same track.</p><ol><li>You have 25 seconds per stop in every mode.</li><li>Type one answer and lock it in. A wrong guess doesn’t deduct time. Retry while the round clock runs. Press Enter again to use a highlighted spelling suggestion, or keep typing.</li><li>Unlimited practice has ' + availablePracticePacks().length + ' standalone seven-question rounds. Past daily rides unlock after midnight. Your replay compares with riders from that date. You can finish one replay per date on this browser. Expanded practice and older practice tickets are ranked separately. The daily picks seven distinct categories including professors. Everyone gets the same daily lineup; practice can shuffle the order. Scorecards compare the same round across all time. Your public username and score post automatically. Guesses stay on this browser. Only the first score for a round on this browser counts. Open a stop on your finished ticket to browse the answers and point values.</li></ol><p>Rarer answers move you farther. These are the ticket ranks:</p>'+rarityGuide());
 $('#sources').onclick=()=>info('Sources & scoring','<p>San Krillion is a fan-made game. Rarity points are editorial estimates, not player percentages. Only answers in the curated lists are scored. Common abbreviations and accents are accepted. Near-miss spellings get a confirmation choice. The Mesa Line is an imagined trolley route through San Diego. <a href="./assets/audio/CREDITS.txt" target="_blank" rel="noopener">Sound credit</a>.</p><ul><li><a href="https://caa.sdsu.edu/curriculum/university-catalog" target="_blank" rel="noopener">SDSU University Catalog</a></li><li><a href="https://as.sdsu.edu/union/pdfs/UnionFloorPlans.pdf" target="_blank" rel="noopener">Aztec Student Union floor plans</a></li><li><a href="'+S.map+'" target="_blank" rel="noopener">SDSU Campus Directory</a></li><li><a href="'+S.places+'" target="_blank" rel="noopener">SDSU campus landmarks</a></li><li><a href="'+S.halls+'" target="_blank" rel="noopener">SDSU housing communities</a></li><li><a href="'+S.sports+'" target="_blank" rel="noopener">SDSU athletics facilities</a></li><li><a href="https://goaztecs.com/sports/hall-of-fame/roster" target="_blank" rel="noopener">Aztec Hall of Fame</a></li><li><a href="https://www.sandiegosigmachi.org/about/honors-distinctions" target="_blank" rel="noopener">Sigma Chi alumni honors</a>, <a href="https://kappadelta.org/press-releases/kappa-delta-sorority-hosts-open-house-showcase-renovated-national-headquarters-and-museum/" target="_blank" rel="noopener">Kappa Delta honorees</a>, <a href="https://www.gammaphibeta.org/gpb/5f165ad7-3f06-4276-a8b0-7efa48343bab/Carnation-and-Honor-Roll" target="_blank" rel="noopener">Gamma Phi Beta honorees</a></li><li><a href="'+S.trolley+'" target="_blank" rel="noopener">SDSU Green Line guide</a></li></ul>');
 async function share(){
- const text=M.summary(result.day,result.rows)+(prefs.call?'\nRider: '+prefs.call:'')+'\n'+location.origin+location.pathname;
- try{await navigator.clipboard.writeText(text);flash('Scorecard copied. No answers spoiled.')}
- catch{info('Your scorecard','<p>Copy this spoiler-free scorecard to share.</p><textarea aria-label="Scorecard text" readonly class="sharebox">'+html(text)+'</textarea>');const f=$('.sharebox');f.focus();f.select()}
+ const r=result;
+ if(!r?.rows)return;
+ const label=r.mode==='practice'?(Number.isInteger(r.pack)?practiceDisplayName(r.pack):'Practice')
+  :(r.mode==='replay'?'Replay':'Daily ride')+' · '+practiceDateText(r.day);
+ const card={label,score:M.score(r.rows),distance:M.distanceLabel(M.distance(r.rows)),points:r.rows.map(x=>x.points)};
+ const opener=document.activeElement;
+ info('Share scorecard','<div class="score-share-preview" aria-busy="true"><p role="status" class="score-share-status">Making your image…</p></div><div class="score-share-actions" hidden><button type="button" class="btn primary" id="score-native-share" hidden>Share image</button><a class="btn" id="score-download">Save image</a></div>');
+ const preview=$('.score-share-preview'),status=$('.score-share-status'),actions=$('.score-share-actions');
+ let url;
+ dialog.addEventListener('close',()=>{
+  if(url)setTimeout(()=>URL.revokeObjectURL(url),30000);
+  if(opener?.isConnected&&document.activeElement!==opener)opener.focus({preventScroll:true});
+ },{once:true});
+ try{
+  const blob=await SanShareCard.make(card,MesaWorld.shareCoach);
+  if(!preview.isConnected||!dialog.open)return;
+  const name='san-krillion-'+(r.mode==='practice'?'practice-'+(Number.isInteger(r.pack)?r.pack+1:'ride'):r.day)+'.png';
+  url=URL.createObjectURL(blob);
+  const image=new Image();image.width=1080;image.height=1080;
+  image.alt='San Krillion '+card.label+': '+card.score+' points, '+card.distance;
+  image.src=url;preview.prepend(image);preview.setAttribute('aria-busy','false');
+  const save=$('#score-download');save.href=url;save.download=name;
+  const button=$('#score-native-share');
+  const shareData=typeof File==='function'?{files:[new File([blob],name,{type:'image/png'})]}:null;
+  let supported=false;
+  try{supported=!!(shareData&&navigator.share&&navigator.canShare?.(shareData))}catch{}
+  status.textContent=supported?'Share it with friends or save a copy.':'Save the image, then attach it to a message or post.';
+  button.hidden=!supported;actions.hidden=false;
+  button.addEventListener('click',async()=>{
+   if(button.disabled)return;
+   button.disabled=true;
+   try{await navigator.share(shareData)}
+   catch(error){if(error?.name!=='AbortError')status.textContent='Sharing wasn’t available. Save the image and attach it instead.'}
+   finally{button.disabled=false}
+  });
+ }catch{
+  if(!preview.isConnected||!dialog.open)return;
+  preview.setAttribute('aria-busy','false');
+  status.textContent='The image couldn’t be made. Close this window and try again.';
+ }
 }
 function go(id,day){
  if(id.endsWith('-ticket')&&!practiceDateUnlocked(Number(day)))return stats();
