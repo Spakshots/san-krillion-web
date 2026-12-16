@@ -1105,10 +1105,19 @@ function dec15Question(id){
  if(q)dec15Questions.set(id,q);
  return q;
 }
+const depthIds=day=>day==='2026-12-16'&&typeof SAN_DEC16_ROUTE!=='undefined'?SAN_DEC16_ROUTE:SAN_DAILY_DEPTH_DATES[day];
+const dec16Scored=new Map();
 function checkedDepthQuestion(r,id){
  if(r.mode==='practice'||r.rarityEdition!==SAN_DAILY_DEPTH_EDITION)return undefined;
  if(r.day===DEC15_QUESTION_FIX){const q=dec15Question(id);if(q)return q;}
- return VERIFIED_DAILY_BANK.get(id)||scoredQuestion(WEEK_BANK.find(q=>q.id===id),{...r,rarityEdition:5});
+ const q=VERIFIED_DAILY_BANK.get(id)||scoredQuestion(WEEK_BANK.find(q=>q.id===id),{...r,rarityEdition:5});
+ if(r.day!=='2026-12-16'||!q||typeof SAN_DEC16_BALANCE==='undefined')return q;
+ if(dec16Scored.has(id))return dec16Scored.get(id);
+ const p=SAN_DEC16_BALANCE[id];
+ if(!p||p.edits.some(([i,name])=>q.a[i]?.names[0]!==name))return q;
+ const a=q.a.slice();
+ for(const [i,,points,names] of p.edits)a[i]={...a[i],points,names:names||a[i].names};
+ const adjusted={...q,q:p.prompt,tag:p.tag,a:[...a,...p.add]};dec16Scored.set(id,adjusted);return adjusted;
 }
 const bankFor=r=>r.mode==='practice'?(r.edition>=4?WEEK_BANK:r.edition===3?BANK_V3:BANK):(r.day>=DEPTH_DAY?WEEK_BANK:BANK);
 const questionTier=(q,n)=>q?.sprint?SAN_SPRINT.tier(n):M.badge(n);
@@ -1320,7 +1329,7 @@ function start(mode,day=today(),pick,facultyPreference){
  if(mode==='daily'&&day===DEC15_QUESTION_FIX&&db.pending?.day===day&&db.pending.routeIds?.[0]==='topic-dec15-design-title'){
   db.pending=null;save();
  }
- if(mode==='daily'&&db.pending?.day===day){state=db.pending;if(!state.routeIds)state.routeIds=state.rarityEdition===SAN_DAILY_DEPTH_EDITION&&SAN_DAILY_DEPTH_DATES[state.day]?SAN_DAILY_DEPTH_DATES[state.day].slice():state.day<DEPTH_DAY?M.route(bankFor(state),state.seed).map(q=>q.id):dailyQuestionIds(state.day,bankFor(state),state.rarityEdition>=3,state.rarityEdition);if(!state.tiered){state.rows=state.rows.map(row=>row.points?{...row,points:M.rarity(row.points).points,examplePoints:M.rarity(row.examplePoints).points}:row);state.tiered=true;persist()}if(state.inTransit){nextRound();return}if(state.idx>=7){finish();return}MesaWorld.to(M.distance(state.rows));renderRound();return}
+ if(mode==='daily'&&db.pending?.day===day){state=db.pending;if(!state.routeIds)state.routeIds=state.rarityEdition===SAN_DAILY_DEPTH_EDITION&&depthIds(state.day)?depthIds(state.day).slice():state.day<DEPTH_DAY?M.route(bankFor(state),state.seed).map(q=>q.id):dailyQuestionIds(state.day,bankFor(state),state.rarityEdition>=3,state.rarityEdition);if(!state.tiered){state.rows=state.rows.map(row=>row.points?{...row,points:M.rarity(row.points).points,examplePoints:M.rarity(row.examplePoints).points}:row);state.tiered=true;persist()}if(state.inTransit){nextRound();return}if(state.idx>=7){finish();return}MesaWorld.to(M.distance(state.rows));renderRound();return}
  state={mode,day,edition:mode==='practice'?SAN_RARITY_PRACTICE:undefined,rarityEdition:mode==='practice'?undefined:SAN_SPRINT.days[day]?betaHousingDailyEdition(day,SAN_SPRINT_DAY_EDITION):day>=SAN_RARITY_START?2:undefined,seed:mode==='practice'?String(Date.now()):day,idx:0,rows:[],deadline:null,reveal:false,inTransit:false,tiered:true};
  if(mode==='practice'){state.pack=practicePack(pick,facultyPreference);let round=livePracticeRoute(state.pack,undefined,facultyPreference);if(!round){state.pack=practicePack(0,facultyPreference);round=livePracticeRoute(state.pack,undefined,facultyPreference)}state.edition=round.edition;state.routeIds=shufflePracticeQuestions(round.ids)}
  else{
@@ -1329,7 +1338,7 @@ function start(mode,day=today(),pick,facultyPreference){
    state.routeIds=FACULTY_BETA.apply(CATEGORY_ROTATION.apply(state.routeIds,state.day),state.day);
    if(SAN_SPRINT.days[state.day])state.rarityEdition=SAN_BETA_DAILY_EDITION;
   }
-  const deeper=SAN_DAILY_DEPTH_DATES[state.day];
+  const deeper=depthIds(state.day);
   if(deeper){state.routeIds=deeper.slice();state.rarityEdition=SAN_DAILY_DEPTH_EDITION;}
  }
  nextRound();MesaWorld.depart?.();chime('depart')
