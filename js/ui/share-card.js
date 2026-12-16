@@ -2,6 +2,7 @@
 globalThis.SanShareCard=(()=>{
  const plate='./assets/art/world-night-clean.webp';
  const width=1080,height=1080;
+ const labels='Mesa Pixel, monospace',digits='Mesa Signal, Mesa Pixel, monospace';
  const inks={0:'#9992a9',10:'#aab3c7',20:'#ffad82',30:'#83a9ff',60:'#77dfb3',85:'#c3a3ff',100:'#ffd76b'};
  let skyline;
  function load(){
@@ -11,7 +12,7 @@ globalThis.SanShareCard=(()=>{
   });
   return skyline;
  }
- function ink(ctx,text,x,y,size,color='#fff8f0',weight=700,face='system-ui, sans-serif'){
+ function ink(ctx,text,x,y,size,color='#fff8f0',weight=700,face=labels){
   ctx.font=`${weight} ${size}px ${face}`;ctx.fillStyle=color;ctx.fillText(text,x,y);
  }
  function panel(ctx,x,y,w,h,r,color,stroke){
@@ -34,7 +35,12 @@ globalThis.SanShareCard=(()=>{
   }
  }
  async function make(card,drawCoach){
-  const [image,fonts]=await Promise.all([load(),document.fonts?.load('700 72px "San Krillion Wordmark"').catch(()=>[])]);
+  const loadFace=(font,text)=>document.fonts?.load(font,text).catch(()=>[]);
+  const [image,fonts]=await Promise.all([
+   load(),loadFace('700 72px "San Krillion Wordmark"','SAN KRILLION'),
+   loadFace('700 32px "Mesa Pixel"','Daily ride · + km sankrillion.com'),
+   loadFace('700 156px "Mesa Signal"','0123456789')
+  ]);
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
   const ctx=canvas.getContext('2d',{alpha:false});
   const base=ctx.createLinearGradient(0,0,0,660);
@@ -59,10 +65,10 @@ globalThis.SanShareCard=(()=>{
   panel(ctx,53,500,974,464,31,'#1b1423','#a4556b');
   ink(ctx,card.label,100,568,29,'#efbbcc',650);
   const score=String(card.score);
-  ink(ctx,score,94,726,156);
+  ink(ctx,score,94,726,150,'#fff8f0',700,digits);
   ink(ctx,'PTS',104+ctx.measureText(score).width,725,38,'#f6c3d0',800);
   ctx.textAlign='right';
-  ink(ctx,card.distance,973,659,58);
+  ink(ctx,card.distance,973,659,58,'#fff8f0',700,digits);
   ink(ctx,'DISTANCE',972,711,24,'#efbbcc',750);
   ctx.textAlign='left';
   ctx.fillStyle='#583240';ctx.fillRect(100,767,880,2);

@@ -1867,7 +1867,7 @@ async function share(){
  const label=r.mode==='practice'?(Number.isInteger(r.pack)?practiceDisplayName(r.pack):'Practice')
   :(r.mode==='replay'?'Replay':'Daily ride')+' · '+practiceDateText(r.day);
  const card={label,score:M.score(r.rows),distance:M.distanceLabel(M.distance(r.rows)),points:r.rows.map(x=>x.points)};
- const opener=document.activeElement;
+ const opener=document.activeElement,gameUrl='https://sankrillion.com/';
  info('Share scorecard','<div class="score-share-preview" aria-busy="true"><p role="status" class="score-share-status">Making your image…</p></div><div class="score-share-actions" hidden><button type="button" class="btn primary" id="score-native-share" hidden>Share image</button><a class="btn" id="score-download">Save image</a></div>');
  const preview=$('.score-share-preview'),status=$('.score-share-status'),actions=$('.score-share-actions');
  let url;
@@ -1882,14 +1882,25 @@ async function share(){
   url=URL.createObjectURL(blob);
   const image=new Image();image.width=1080;image.height=1080;
   image.alt='San Krillion '+card.label+': '+card.score+' points, '+card.distance;
-  image.src=url;preview.prepend(image);preview.setAttribute('aria-busy','false');
+  image.src=url;
+  const artwork=document.createElement('div');artwork.className='score-share-artwork';
+  const gameLink=document.createElement('a');gameLink.className='score-share-title-link';
+  gameLink.href=gameUrl;gameLink.target='_blank';gameLink.rel='noopener';
+  gameLink.setAttribute('aria-label','Play San Krillion (opens in a new tab)');gameLink.title='Play San Krillion';
+  artwork.append(image,gameLink);preview.prepend(artwork);preview.setAttribute('aria-busy','false');
   const save=$('#score-download');save.href=url;save.download=name;
   const button=$('#score-native-share');
-  const shareData=typeof File==='function'?{files:[new File([blob],name,{type:'image/png'})]}:null;
-  let supported=false;
-  try{supported=!!(shareData&&navigator.share&&navigator.canShare?.(shareData))}catch{}
-  status.textContent=supported?'Share it with friends or save a copy.':'Save the image, then attach it to a message or post.';
-  button.hidden=!supported;actions.hidden=false;
+  const fileShare=typeof File==='function'?{files:[new File([blob],name,{type:'image/png'})]}:null;
+  const withLink=fileShare?{...fileShare,url:gameUrl}:null;
+  let shareData=null;
+  try{
+   if(navigator.share&&withLink){
+    if(navigator.canShare?.(withLink))shareData=withLink;
+    else if(navigator.canShare?.(fileShare))shareData=fileShare;
+   }
+  }catch{}
+  status.textContent=shareData?'Share it with friends or save a copy.':'Save the image, then attach it to a message or post.';
+  button.hidden=!shareData;actions.hidden=false;
   button.addEventListener('click',async()=>{
    if(button.disabled)return;
    button.disabled=true;
