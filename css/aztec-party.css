@@ -399,3 +399,9 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
 .az-modal.az-popup-closing > *{pointer-events:none}
 .az-modal.az-popup-closing::backdrop{animation:az-popup-backdrop-out 155ms cubic-bezier(.22,.65,.38,1) forwards}
 @keyframes az-popup-backdrop-out{to{background:transparent;backdrop-filter:blur(0)}}
+
+/* Spectators see the same clock and bar alongside the waiting plaque. */
+.az-answer-dock .answer-form.az-wait-row{grid-template-columns:minmax(0,1fr)}
+.az-answer-dock .az-watching-turn .answer-form.az-wait-row{grid-template-columns:var(--dial) minmax(0,1fr)}
+.az-answer-dock .az-wait-block [hidden]{display:none!important}
+.az-answer-dock .az-waiting{min-width:0}

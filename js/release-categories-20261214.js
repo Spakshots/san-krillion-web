@@ -544,12 +544,41 @@ function nextRound(focusInput=false){
  MesaWorld.to(M.distance(state.rows));persist();renderRound(focusInput);
 }
 const DEC14_PAVILION_ANSWERS=[{"names":["Ellen Ochoa Pavilion","Ochoa Pavilion","West Commons"],"points":72,"source":"https://president.sdsu.edu/task-force-groups/honorary-namings"},{"names":["Charles B. Bell Jr. Pavilion","Charles B. Bell Pavilion","Charles Bell Pavilion","Bell Pavilion","East Commons"],"points":76,"source":"https://president.sdsu.edu/task-force-groups/honorary-namings"}];
+const sharedCampusSpots=[
+ ["Love Library",["Malcolm A. Love Library","SDSU Library"],20,"https://library.sdsu.edu/spaces/floor-maps"],
+ ["Allan Bailey Library",["Bailey Library"],60,"https://alumni.sdsu.edu/page/eventspaces"],
+ ["Library Addition",["SDSU Library Addition","Library Dome"],30,"https://library.sdsu.edu/spaces/floor-maps"],
+ ["Esports Engagement Center",["Esports","EEC","SDSU Esports Engagement Center","Esports Center"],30,"https://esports.sdsu.edu/"],
+ ["After-Hours Study Area",["24/7 Study Area","Library After-Hours Study Area"],60,"https://library.sdsu.edu/news/2025/hours-change"],
+ ["Digital Humanities Center",["DHC","SDSU Digital Humanities Center"],60,"https://library.sdsu.edu/digital-humanities-center"],
+ ["build IT Makerspace",["build IT","Library Makerspace"],60,"https://library.sdsu.edu/technology"],
+ ["Mural Lounge",["Love Library Mural Lounge"],60,"https://library.sdsu.edu/spaces/floor-maps/love-library-2nd-floor"],
+ ["Commuter Resource Center",["CRC","Commuter Resource Room"],60,"https://commuter.sdsu.edu/resource-center"],
+ ["Aztec Student Union Student Lounge",["Student Union Lounge","Aztec Student Union Lounge"],60,"https://as.sdsu.edu/union/studentlounge/"]
+]
+;
+const gatheringWording=new Set(['name a gathering spot or landmark on the sdsu campus.','name an sdsu campus landmark or gathering spot.']);
+const sharedCampusCache=new WeakMap();
+function addCampusGathering(q,r){
+ if(!q||!gatheringWording.has(q.q.toLowerCase())||(!['practice','dev-preview'].includes(r.mode)&&r.day<'2026-12-17'))return q;
+ if(sharedCampusCache.has(q))return sharedCampusCache.get(q);
+ const a=q.a.slice(),owners=new Map(),sources=new Set(q.extraSources||[]);
+ a.forEach((x,i)=>x.names.forEach(n=>{const k=M.norm(n);if(!owners.has(k))owners.set(k,i)}));
+ for(const [name,aliases,points,source] of sharedCampusSpots){
+  const names=[name,...aliases],indices=[...new Set(names.map(n=>owners.get(M.norm(n))).filter(Number.isInteger))];
+  if(indices.length>1)continue;
+  const i=indices[0]??a.length;
+  const fresh=names.filter(n=>{const k=M.norm(n);if(owners.has(k))return false;owners.set(k,i);return true});
+  if(fresh.length){a[i]=a[i]?{...a[i],names:[...a[i].names,...fresh]}:{names:fresh,points,source};sources.add(source)}
+ }
+ const patched={...q,a,extraSources:[...sources]};sharedCampusCache.set(q,patched);return patched;
+}
 function forQuestion(r,id){
  const base=SanCollegeDining.enrich(SAN_GREEK_ALIASES.enrich(checkedDepthQuestion(r,id)||scoredQuestion(bankFor(r).find(q=>q.id===id),r)));
  const club=r.day==='2026-12-16'&&id==='sprint-club-association'?WEEK_BANK.find(v=>v.id==='week-student-clubs'):null;
  const enriched=SanVerifiedCampus.enrich(base,r,club);
  const scoped=r.mode==='practice'?enriched:SAN_JANUARY_ACCESSIBLE.enrich(SAN_DECEMBER_ACCESSIBLE.word(enriched,r.day),r.day);
- const q=SanAnswerExpansion.apply(scoped,r);
+ const q=addCampusGathering(SanAnswerExpansion.apply(scoped,r),r);
  if(!q||r.mode==='practice'||r.day!=='2026-12-14'||id!=='campus2')return q;
  return {...q,a:[...q.a,...DEC14_PAVILION_ANSWERS]};
 }

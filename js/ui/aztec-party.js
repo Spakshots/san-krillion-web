@@ -37,6 +37,7 @@
  let session=null,room=null,dispatching=false,polling=false,pollId=null,epoch=0,phase='',lastSpeaker='',lastPrompt='',pageWasOpen=false,headingHome=false;
  let syncing=false,pendingSync=false,draftTurn=null,activePoll=null;
  try{const saved=JSON.parse(stored(sessionStorage,key)||'null');if(saved?.token&&saved?.code&&!saved.pending)session=saved;else if(saved?.pending)put(sessionStorage,key,null)}catch{}
+ const turnDial=prefix=>`<div class="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="${prefix==='az'?'az-clock-ring':'az-watch-ring'}" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="${prefix==='az'?'az-turn-clock':'az-watch-clock'}">–</span></div>`;
  const panel=$('#az-controls');
  panel.innerHTML=`<header class="az-head"><a class="az-back" href="./" aria-label="San Krillion home"><img src="./assets/art/mark.svg" alt="" width="37" height="37"></a><p class="az-kicker">FRIENDS ONLY</p><h1 id="az-title" tabindex="-1">Aztec Arena</h1><img class="az-entry-mascot" src="./assets/aztec/guardian.svg?v=3" alt="" width="36" height="50"></header>
  <div class="az-body">
@@ -48,7 +49,7 @@
  <button class="az-btn az-btn--bright" type="submit">Join party</button></div>
  <button class="az-btn" id="az-create" type="button">Host a party</button>
  </form>
- <details class="az-rules"><summary>How to play</summary><ul><li>Enter a valid answer to pass play to the next rider. Every rider gets a fresh timer.</li><li>Valid answers can only be used once per prompt. Rare answers earn progress toward another heart.</li><li>If your time runs out, you lose a heart. Last rider with a heart wins.</li><li>Your party can see your answer as you type.</li></ul></details>
+ <details class="az-rules"><summary>How to play</summary><ul><li>Enter a valid answer to pass play to the next rider. Every rider gets 20 seconds.</li><li>Valid answers can only be used once per prompt. Rare answers earn progress toward another heart.</li><li>If your time runs out, you lose a heart. Last rider with a heart wins.</li><li>Your party can see your answer as you type.</li></ul></details>
  </section>
  <section class="az-lobby" hidden aria-label="Private room">
  <div class="az-ticket"><div><p class="az-kicker">Room code</p><strong id="az-room-code"></strong></div>
@@ -59,7 +60,7 @@
  </section>
  <section class="az-game" hidden aria-label="Party match">
  <div class="az-stage"><p class="az-kicker">CURRENT PROMPT</p><h3 id="az-prompt" tabindex="-1"></h3><p class="az-turn" aria-live="polite"></p></div>
- <div class="az-answer-dock"><div class="az-turn-slot"><div class="az-turn-controls" hidden><form id="az-guess" class="answer-form"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="az-turn-clock">–</span></div><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="az-speech-note az-correction-status"><button class="btn primary" type="submit">GO</button></form><div class="timer" aria-hidden="true"><span id="az-clock-bar"></span></div></div><p class="az-waiting" role="status" hidden><span class="az-waiting-mark" aria-hidden="true"></span><span class="az-waiting-copy"></span></p></div><div class="az-correction-bar"><div class="az-correction correction" role="group" aria-label="Spelling corrections" hidden><button class="suggestion" type="button" data-highlighted="true"></button></div><span id="az-correction-status" class="az-visually-hidden" role="status"></span></div>
+ <div class="az-answer-dock"><div class="az-turn-slot"><div class="az-turn-controls" hidden><form id="az-guess" class="answer-form"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label>${turnDial('az')}<input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="az-speech-note az-correction-status"><button class="btn primary" type="submit">GO</button></form><div class="timer" aria-hidden="true"><span id="az-clock-bar"></span></div></div><div class="az-wait-block" hidden><div class="answer-form az-wait-row">${turnDial('watch')}<p class="az-waiting" role="status" hidden><span class="az-waiting-mark" aria-hidden="true"></span><span class="az-waiting-copy"></span></p></div><div class="timer az-watch-progress" aria-hidden="true"><span id="az-watch-bar"></span></div></div></div><div class="az-correction-bar"><div class="az-correction correction" role="group" aria-label="Spelling corrections" hidden><button class="suggestion" type="button" data-highlighted="true"></button></div><span id="az-correction-status" class="az-visually-hidden" role="status"></span></div>
  <p id="az-speech-note" class="az-visually-hidden">Your party can see your answer as you type.</p><p class="az-connection" role="status" hidden></p><p class="az-event az-visually-hidden" role="status"></p><details id="az-used-panel"><summary class="az-answers-title">Already used</summary><ul class="az-answers" tabindex="0" aria-label="Answers already used"></ul></details><div class="az-match-status"></div></div>
  </section>
  <section class="az-winner" hidden aria-label="Match result"><h3 id="az-winner-name"></h3><button id="az-rematch" class="az-btn az-btn--bright" type="button">Rematch</button></section>
@@ -74,7 +75,7 @@
  const controls=['#az-create','#az-entry-form button[type=submit]','#az-start','#az-rematch','#az-settings-form button','#az-leave','#az-guess button'];
  const options=[
   ['lives','Starting hearts',1,5],['heartCap','Heart cap',1,9],['pointsPerHeart','Points per heart',100,2000],
-  ['seats','Seats',2,16],['fuseMax','Seconds per turn',5,60]
+  ['seats','Seats',2,16]
  ];
  for(const [key,label,min,max] of options){
   const lab=document.createElement('label'),input=document.createElement('input');
@@ -171,6 +172,11 @@
   const label=onDeck?'Waiting for '+name+'’s answer':striking?'Your turn is next…':'Waiting for the next turn…';
   if(copy.textContent!==label)copy.textContent=label;
   waiting.hidden=!(prepSpectator||(playing&&!boarding&&(!mine||striking)));
+  const spectatorTimer=playing&&!mine&&!boarding&&!striking&&Number(room.turnSpanMs)>0;
+  const watch=q('.az-wait-block');watch.hidden=waiting.hidden;
+  watch.classList.toggle('az-watching-turn',spectatorTimer);
+  q('#az-watch-clock').closest('.clock-dial').hidden=!spectatorTimer;
+  q('.az-watch-progress').hidden=!spectatorTimer;
  }
  function tickClock(){
   if(!modal.open||!room)return;
@@ -196,18 +202,15 @@
     }
    }
   }else lastCountdownDigit='';
-  if(isPlaying(room.phase)&&room.turnIsYou&&!Number(room.strikeMs)&&!impact&&Number(room.turnSpanMs)>0){
-   const left=Math.max(0,Number(room.turnMs)-elapsed);
-   const n=String(Math.ceil(left/1000));
-   if(canCueLowFuse(left))globalThis.SanAztecAudio?.play('urgent',room.code+':'+room.match+':'+room.turnKey);
-   const c=q('#az-turn-clock');if(c.textContent!==n)c.textContent=n;
-   const ratio=Math.min(1,left/Number(room.turnSpanMs));
-   q('#az-clock-ring').style.strokeDashoffset=String(100*(1-ratio));
-   q('#az-clock-bar').style.transform='scaleX('+ratio+')';
-  }else{
-   q('#az-turn-clock').textContent='–';
-   q('#az-clock-ring').style.strokeDashoffset='100';
-   q('#az-clock-bar').style.transform='scaleX(0)';
+  const ticking=isPlaying(room.phase)&&!Number(room.boardingMs)&&!Number(room.strikeMs)&&!impact&&Number(room.turnSpanMs)>0;
+  const left=ticking?Math.max(0,Number(room.turnMs)-elapsed):0;
+  const digit=ticking?String(Math.ceil(left/1000)):'–';
+  const ratio=ticking?Math.min(1,left/Number(room.turnSpanMs)):0;
+  if(ticking&&canCueLowFuse(left))globalThis.SanAztecAudio?.play('urgent',room.code+':'+room.match+':'+room.turnKey);
+  for(const [clock,ring,bar] of [['#az-turn-clock','#az-clock-ring','#az-clock-bar'],['#az-watch-clock','#az-watch-ring','#az-watch-bar']]){
+   const node=q(clock);if(node.textContent!==digit)node.textContent=digit;
+   q(ring).style.strokeDashoffset=String(100*(1-ratio));
+   q(bar).style.transform='scaleX('+ratio+')';
   }
  }
  function canCueLowFuse(left){return left>0&&left<=2600&&canAnswer()}
@@ -368,7 +371,7 @@
    const riders=room.players?.length??0;
    q('#az-lobby-hint').textContent=riders<2?'Share the code with a friend to get started.':host?'Start whenever you like.':'Waiting for the host to start.';
    const editor=q('#az-settings-form');editor.hidden=!host;editor.elements.namedItem('seats').min=Math.max(2,room.players?.length??2);
-   q('#az-settings-summary').textContent=[settings.seats&&settings.seats+' seats',settings.lives&&settings.lives+' starting hearts',settings.pointsPerHeart&&settings.pointsPerHeart+' points per bonus heart'].filter(Boolean).join(' · ');
+   q('#az-settings-summary').textContent=[settings.seats&&settings.seats+' seats',settings.lives&&settings.lives+' starting hearts',settings.pointsPerHeart&&settings.pointsPerHeart+' points per bonus heart','20 seconds per turn'].filter(Boolean).join(' · ');
    for(const [name] of options){const field=editor.elements.namedItem(name);const value=settings[name];if(value!=null && (!field.dataset.synced||Number(field.dataset.synced)!==value)){field.dataset.synced=value;field.value=value}}
   }
   if(isPlaying(p)){
