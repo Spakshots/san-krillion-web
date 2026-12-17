@@ -306,6 +306,20 @@ const questionTier=(q,n)=>q?.sprint?SAN_SPRINT.tier(n):M.badge(n);
 const html=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const empty=()=>({results:{},pending:null});
 let db;try{db=JSON.parse(localStorage.getItem(KEY))||empty();if(!db.results||typeof db.results!=='object')db=empty()}catch{db=empty()}
+// Only December 17's old Daily result is archived locally; no score is destroyed.
+const didResetDay='2026-12-17',dailyGeneration='dec17-reset-1';
+if(!isSanBeta()&&db.dailyGeneration?.[didResetDay]!==dailyGeneration){
+ const prior={daily:db.results[didResetDay],replay:db.replayResults?.[didResetDay],pending:db.pending?.day===didResetDay?db.pending:undefined};
+ if(prior.daily||prior.replay||prior.pending)(db.preResetDaily??={})[didResetDay]??=prior;
+ delete db.results[didResetDay];
+ if(db.replayResults)delete db.replayResults[didResetDay];
+ if(db.pending?.day===didResetDay)db.pending=null;
+ for(const old of [didResetDay,...[2,3,4,5].map(i=>'daily-v'+i+'-'+didResetDay)]){
+  if(db.scoreQueue)delete db.scoreQueue[old];
+  try{localStorage.removeItem('sk-score-'+old);localStorage.removeItem('sk-shared-'+old)}catch{}
+ }
+ (db.dailyGeneration??={})[didResetDay]=dailyGeneration;save();
+}
 let state=null, result=null, timer=null, toastTimer=null, suggestions=[], suggestionKey="", chosenSuggestion=0, lastMiss=-1000;
 const prefs=db.prefs||={call:''};if(!prefs.soundMode){prefs.sound=true;prefs.soundMode='on'}
 let uiCueSerial=0;
@@ -801,8 +815,9 @@ function submitQueued(round){
  const data=db.scoreQueue?.[round];if(!data)return Promise.resolve(null);
  const job=(async()=>{
   try{
+   const payload=round===didResetDay&&!isSanBeta()?{...data,generation:dailyGeneration}:data;
    const reply=await fetch(scoreApi,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(data),signal:AbortSignal.timeout(6000),keepalive:true});
+    body:JSON.stringify(payload),signal:AbortSignal.timeout(6000),keepalive:true});
    if(!reply.ok)return null;
    const d=await reply.json();
    delete db.scoreQueue[round];save();
