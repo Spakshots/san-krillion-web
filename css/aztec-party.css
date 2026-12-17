@@ -330,3 +330,68 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
  border:2px solid #f1f4f8;border-radius:9px;clip-path:none;
  box-shadow:inset 0 3px #cfab674d,inset 0 -3px #071914a8,4px 5px 0 #080b12;
 }
+
+/* Arena entry/lobby card only. Never alter the match HUD or victory ticket. */
+.az-entry-mascot{display:none}
+.az-modal:not(.az-ride-open) .az-head{
+ display:grid;justify-items:center;text-align:center;gap:.18rem;
+ padding:.72rem 1rem .45rem;
+ background:radial-gradient(ellipse at 50% 96%,#94523576,transparent 67%),#392329;
+}
+.az-modal:not(.az-ride-open) .az-head .az-kicker{margin:0}
+.az-modal:not(.az-ride-open) #az-title{
+ font-size:clamp(2rem,8.7vw,2.85rem);line-height:1;
+ text-shadow:0 2px #70352f,0 4px #2a1120;color:#fff0d5;white-space:nowrap;
+}
+.az-modal:not(.az-ride-open) .az-entry-mascot{
+ display:block;width:auto;height:clamp(27px,7dvh,47px);margin-top:.18rem;
+ filter:drop-shadow(0 3px 2px #1f1219b0);
+}
+.az-modal:not(.az-ride-open) .az-body{padding-block:.66rem;gap:.55rem}
+.az-modal:not(.az-ride-open) :is(.az-entry,.az-lobby,.az-entry form){gap:.48rem}
+@media(max-height:460px){
+ .az-modal:not(.az-ride-open) .az-head{padding-block:.45rem .32rem}
+ .az-modal:not(.az-ride-open) #az-title{font-size:clamp(1.85rem,7.5vw,2.25rem)}
+ .az-modal:not(.az-ride-open) .az-entry-mascot{height:26px;margin-top:0}
+ .az-modal:not(.az-ride-open) .az-body{padding-block:.45rem;gap:.35rem}
+ .az-modal:not(.az-ride-open) :is(.az-entry,.az-lobby,.az-entry form){gap:.33rem}
+ .az-modal:not(.az-ride-open) .az-rules{padding-top:.25rem}
+}
+
+.az-modal:not(.az-ride-open){max-height:min(94dvh,775px)}
+.az-modal:not(.az-ride-open) .az-joingroup button{align-self:end}
+@media(max-width:365px){
+ .az-modal:not(.az-ride-open) .az-ticket{padding:.45rem;gap:.35rem}
+ .az-modal:not(.az-ride-open) .az-invite-actions .az-btn{padding-inline:.36rem;font-size:.95rem}
+}
+@media(max-height:460px) and (min-width:521px){
+ .az-modal:not(.az-ride-open){width:min(94vw,540px)}
+ .az-modal:not(.az-ride-open) .az-head{
+  grid-template-columns:1fr auto auto 1fr;column-gap:.55rem;align-items:center;
+ }
+ .az-modal:not(.az-ride-open) .az-head .az-kicker{grid-column:2 / 4;grid-row:1}
+ .az-modal:not(.az-ride-open) #az-title{grid-column:2;grid-row:2}
+ .az-modal:not(.az-ride-open) .az-entry-mascot{grid-column:3;grid-row:2}
+ .az-modal:not(.az-ride-open) .az-entry form{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:end}
+ .az-modal:not(.az-ride-open) .az-entry form>label{grid-column:1;grid-row:1}
+ .az-modal:not(.az-ride-open) #az-nickname{grid-column:1;grid-row:2}
+ .az-modal:not(.az-ride-open) .az-joingroup{grid-column:2;grid-row:1 / 3}
+ .az-modal:not(.az-ride-open) #az-create{grid-column:1 / -1}
+ .az-modal:not(.az-ride-open) .az-body:has(.az-lobby:not([hidden])){
+  grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start;
+ }
+ .az-modal:not(.az-ride-open) .az-body:has(.az-lobby:not([hidden])) .az-players{
+  max-height:clamp(45px,25dvh,115px);overflow:auto;min-width:0;
+ }
+ .az-modal:not(.az-ride-open) .az-body:has(.az-lobby:not([hidden])) #az-footer{grid-column:2;grid-row:2}
+ .az-modal:not(.az-ride-open) .az-lobby{grid-column:1;grid-row:1 / 3}
+}
+
+@media(max-height:345px) and (min-width:521px){
+ .az-modal:not(.az-ride-open) .az-lobby .az-ticket{padding:.38rem;gap:.3rem}
+ .az-modal:not(.az-ride-open) .az-invite-actions .az-btn{padding-inline:.34rem;font-size:.96rem}
+ .az-modal:not(.az-ride-open) .az-lobby .az-settings{padding-block:0}
+ .az-modal:not(.az-ride-open) .az-lobby .az-settings summary{padding-block:.22rem}
+ .az-modal:not(.az-ride-open) .az-lobby .az-hint{font-size:.75rem;line-height:1.2}
+ .az-modal:not(.az-ride-open) .az-body:has(.az-lobby:not([hidden])){grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+}

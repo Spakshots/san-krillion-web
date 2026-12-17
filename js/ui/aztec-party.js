@@ -38,7 +38,7 @@
  let syncing=false,pendingSync=false,draftTurn=null,activePoll=null;
  try{const saved=JSON.parse(stored(sessionStorage,key)||'null');if(saved?.token&&saved?.code&&!saved.pending)session=saved;else if(saved?.pending)put(sessionStorage,key,null)}catch{}
  const panel=$('#az-controls');
- panel.innerHTML=`<header class="az-head"><a class="az-back" href="./" aria-label="San Krillion home"><img src="./assets/art/mark.svg" alt="" width="37" height="37"></a><p class="az-kicker">FRIENDS ONLY</p><h1 id="az-title" tabindex="-1">Aztec Mode</h1></header>
+ panel.innerHTML=`<header class="az-head"><a class="az-back" href="./" aria-label="San Krillion home"><img src="./assets/art/mark.svg" alt="" width="37" height="37"></a><p class="az-kicker">FRIENDS ONLY</p><h1 id="az-title" tabindex="-1">Aztec Arena</h1><img class="az-entry-mascot" src="./assets/aztec/guardian.svg?v=3" alt="" width="36" height="50"></header>
  <div class="az-body">
  <section class="az-entry" aria-label="Find your private party">
  <p>Pass the turn. Keep your last heart.</p>

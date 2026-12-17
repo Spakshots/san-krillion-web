@@ -61,25 +61,3 @@
  max-height:54px;object-fit:contain;image-rendering:pixelated;
  filter:drop-shadow(0 1px 1px #241724);
 }
-
-/* A compact victory ticket: a one-line title and all four totals in one row. */
-.az-in-match .az-courtyard > .az-winner.az-victory-active{
- width:min(93%,350px);padding:7px;gap:4px;
-}
-.az-victory-active .az-victory-card{gap:4px}
-.az-victory-active .az-victory-head{padding:0 3px 4px;gap:7px}
-.az-victory-active .az-victory-medal{width:clamp(22px,6vmin,30px)}
-.az-victory-active .az-victory-mascot{width:clamp(18px,5vmin,25px);max-height:35px}
-.az-victory-active .az-victory-title{
- font-size:clamp(25px,7.25vmin,34px);line-height:.97;
- color:#ffe69e;text-shadow:0 2px #795037,0 0 14px #d7a96255;
-}
-.az-victory-active .az-victory-byline{
- overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;
-}
-.az-victory-active .az-victory-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.az-victory-active .az-victory-stat{text-align:center;gap:2px;padding:3px 2px}
-.az-victory-active .az-victory-value{font-size:clamp(12px,3.2vmin,17px);white-space:nowrap}
-.az-victory-active .az-victory-icon{min-width:0;margin-inline-end:2px}
-.az-victory-active .az-victory-label{white-space:nowrap;font-size:clamp(9px,2.4vmin,11px)}
-.az-victory-active #az-rematch:not([hidden]){min-height:34px;padding-block:3px;font-size:.83rem;line-height:1.18}

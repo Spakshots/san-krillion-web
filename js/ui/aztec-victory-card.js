@@ -5,9 +5,9 @@
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
  const fields=[
-  ['points','Points','◆'],
-  ['hearts','Hearts','♥'],
-  ['answers','Answers','✓'],
+  ['points','Rarity points','◆'],
+  ['hearts','Hearts left','♥'],
+  ['answers','Correct answers','✓'],
   ['bonusHearts','Bonus hearts','✦']
  ];
  const ns='http://www.w3.org/2000/svg';
@@ -54,7 +54,7 @@
   headingCopy.append(text('div','az-victory-kicker','AZTEC ARENA · VICTORY'));
   const heading=text('h3','az-victory-title','You won!');
   heading.tabIndex=-1;
-  headingCopy.append(heading,text('p','az-victory-byline',player||'Last rider standing'));
+  headingCopy.append(heading,text('p','az-victory-byline',player?player+' · Last rider standing':'Last rider standing'));
   const emblem=text('div','az-victory-emblem');
   emblem.append(mark());
   const mascot=text('img','az-victory-mascot');
