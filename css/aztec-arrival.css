@@ -1,0 +1,41 @@
+/* The entire ride is drawn onto one opaque, fixed-position canvas. */
+.az-arrival{position:fixed;inset:0;z-index:500;width:100%;height:100%;display:block;pointer-events:none;image-rendering:pixelated}
+@media(prefers-reduced-motion:reduce){.az-arrival{display:none!important}}
+
+.az-arrival.az-arrival-destination{animation:az-reveal-courtyard 1250ms ease-out both}
+@keyframes az-reveal-courtyard{from{opacity:1}to{opacity:0}}
+
+.az-arrival.az-arrival-return{animation:az-depart-courtyard 1250ms ease-in both}
+@keyframes az-depart-courtyard{from{opacity:0}to{opacity:1}}
+
+.az-arrival-cue{position:absolute;inset:0;width:100%;height:100%;z-index:27;pointer-events:none;overflow:hidden}
+.az-arrival-cue-ring,.az-arrival-cue-pixels{transform-box:view-box;transform-origin:50% 67%;opacity:0}
+.az-arrival-cue-ring{animation:az-floor-ripple 570ms 70ms cubic-bezier(.17,.72,.26,1) both}
+.az-arrival-cue-pixels{animation:az-floor-embers 565ms 140ms ease-out both}
+@keyframes az-floor-ripple{
+ 0%{opacity:0;transform:scale(.21,.32)}
+ 34%{opacity:.9}
+ 72%{opacity:.5}
+ 100%{opacity:0;transform:scale(1.13,1.12)}
+}
+@keyframes az-floor-embers{
+ 0%{opacity:0;transform:scale(.38,.50) translateY(1px)}
+ 42%{opacity:.91}
+ 100%{opacity:0;transform:scale(1.13,1.2) translateY(-9px)}
+}
+@media(prefers-reduced-motion:reduce){.az-arrival-cue{display:none!important}}
+
+/* Retain the opacity-only animation as a browser fallback. */
+.az-arrival.az-arrival-peel{animation:none;will-change:clip-path}
+.az-arrival-peel-edge{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:501;pointer-events:none;overflow:hidden}
+.az-arrival-peel-edge{--az-inlay:clamp(29px,4.25vw,52px)}
+.az-arrival-peel-edge path{fill:none;stroke-linejoin:miter;stroke-miterlimit:2;stroke-linecap:square}
+.az-peel-shadow{stroke:#19352e;stroke-width:var(--az-inlay)}
+.az-peel-jade{stroke:#299678;stroke-width:calc(var(--az-inlay) * .85)}
+.az-peel-turquoise{stroke:#72dbc0;stroke-width:calc(var(--az-inlay) * .61)}
+.az-peel-amber{stroke:#d98e42;stroke-width:calc(var(--az-inlay) * .37)}
+.az-peel-gold{stroke:#ffe0a1;stroke-width:calc(var(--az-inlay) * .20)}
+@media(prefers-reduced-motion:reduce){.az-arrival-peel-edge{display:none!important}}
+
+/* Standalone Aztec keeps the real Daily scene ready off-screen for the return frame. */
+body.az-standalone #mesa-world{visibility:hidden;filter:none!important}

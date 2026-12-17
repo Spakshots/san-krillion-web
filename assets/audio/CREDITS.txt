@@ -1,0 +1,4 @@
+Streetcar bell sample: “S23-36 Streetcar with bell and traffic.wav” by craigsmith.
+https://freesound.org/people/craigsmith/sounds/675315/
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+The game uses a short excerpt with the low traffic rumble filtered out and the tail faded.

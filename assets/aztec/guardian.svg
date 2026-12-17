@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 112" width="160" height="224" shape-rendering="crispEdges">
+<defs><linearGradient id="jade" x2="0" y2="1"><stop stop-color="#8fcb92"/><stop offset="1" stop-color="#246468"/></linearGradient><radialGradient id="aura"><stop stop-color="#e5a557" stop-opacity=".23"/><stop offset="1" stop-color="#e5a557" stop-opacity="0"/></radialGradient></defs>
+<style>.body{animation:breathe 3.4s steps(4,end) infinite}.plume{transform-origin:40px 44px;animation:sway 3.3s ease-in-out infinite alternate}.shine{animation:shine 2.2s steps(4,end) infinite alternate}.eye{animation:blink 6.7s steps(1,end) infinite}.ember{animation:float 4s linear infinite}.late{animation-delay:-2s}@keyframes breathe{50%{transform:translateY(-1.5px)}}@keyframes sway{to{transform:rotate(2deg)}}@keyframes shine{to{opacity:.45}}@keyframes blink{0%,86%,90%,100%{opacity:1}87%,89%{opacity:0}}@keyframes float{0%{opacity:0}25%{opacity:.8}to{opacity:0;transform:translate(2px,-15px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<ellipse cx="40" cy="60" rx="40" ry="48" fill="url(#aura)" shape-rendering="auto"/>
+<path fill="#1a1721" opacity=".76" d="M8 100h64v2h5v5h-5v3H8v-3H3v-5h5z"/><path fill="#7c594d" d="M14 100h52v3h6v3H8v-3h6z"/><path fill="#b78465" d="M15 99h51v2H15zm-4 5h58v1H11z"/><path fill="#513f3e" d="M11 107h57v2H11z"/>
+<g class="body">
+<g data-azg="legs"><path fill="#432936" d="M28 78h24v17h-5v6h-5v-9h-5v9h-7v-6h-2z"/>
+<path fill="#8f5250" d="M31 85h17v10h-5v-9h-5v9h-7z"/>
+</g>
+<g data-azg="step">
+<g class="plume">
+<path fill="#251f2c" d="M9 27h5v-8h4v-6h5v-6h8V4h7V1h6v4h8v5h7v4h6v7h5v8h4v11h-4v7H10v-5H6V30h3z"/>
+<path fill="url(#jade)" d="M13 34v-8h4v-8h5v-5h4v-3h4v12h3V9h5V4h4v5h5v13h4V11h4v4h5v6h4v6h5v8h3v5H9v-6z"/>
+<path fill="#b1d494" d="M38 5h3v23h-3zM26 11h3v9h-3zm-9 7h4v10h-4zm40-2h3v10h-3zm6 10h4v8h-4z"/>
+<path fill="#a34045" d="M9 35h10v4h11v6H9zm45 4h9v-4h9v10H54zM26 24h4v8h-4zm25-3h4v11h-4z"/>
+<path fill="#e99a58" d="M10 34h8v3h-8zm52 1h8v3h-8zM28 24h2v7h-2zm24-2h2v8h-2z"/>
+</g>
+<g data-azg="idle-arms"><path fill="#211a24" d="M25 34h30v5h4v15h-4v6h5v5h5v6h4v18h-7v6h-9v6H27v-6h-8v-6h-8V70h4v-6h5v-5h6v-5h-5V40h4z"/>
+<path fill="#52313a" d="M25 61h30v4h7v6h4v15h-8v6h-7v4H29v-4h-7v-6h-8V71h4v-6h7z"/>
+<path fill="#b8544e" d="M16 72h8v12h-8zm40 0h8v12h-8z"/><path fill="#df895e" d="M17 73h4v9h-4zm43 0h3v9h-3z"/>
+</g>
+<path fill="#795143" d="M28 40h25v5h4v7h-5v7h-4v4H33v-4h-4v-7h-5v-7h4z"/>
+<path fill="#c78e61" d="M30 42h21v5h4v4h-5v7h-4v4H35v-4h-4v-7h-4v-4h3z"/><path fill="#a6604c" d="M40 44h6v5h6v4h-4v5h-3v3h-4z"/>
+<path fill="#de9f68" d="M31 44h6v9h-3v3h-3zm8 3h3v7h-3zm-3 12h8v2h-8z"/><path fill="#653f42" d="M37 56h8v2h-8z"/><path class="eye" fill="#211b29" d="M32 48h5v2h-5zm13 0h5v2h-5z"/>
+<path fill="#dfa75f" d="M24 37h6v-2h6v-3h8v3h6v2h6v5H24z"/><path fill="#fbcc7e" d="M26 37h10v-2h8v2h10v2h-9v3h-9v-3H26z"/><path fill="#477d68" d="M37 35h7v6h-7z"/><path class="shine" fill="#a5e0a1" d="M38 36h4v3h-4z"/>
+<path fill="#e6b16a" d="M24 49h4v7h-4zm29 0h4v7h-4zm-28 13h5v4h7v3h6v-3h7v-4h5v7h-6v4h-5v4h-8v-4h-5v-4h-6z"/>
+<path fill="url(#jade)" d="M31 70h6v3h6v-3h6v5h-4v5H35v-5h-4z"/><path class="shine" fill="#c8df9c" d="M37 73h6v4h-6z"/>
+<path fill="#e2ab68" d="M29 81h22v4H29zm0 15h7v3h-7zm15 0h7v3h-7z"/><path fill="#e5163c" d="M37 80h6v6h-6z"/>
+</g></g>
+<g data-azg="rig" display="none" stroke-linejoin="miter">
+ <g data-azg="leg-links" stroke-linecap="square">
+  <path data-azg="rear-leg" fill="none" stroke="#2e2430" stroke-width="8"/>
+  <path data-azg="front-leg" fill="none" stroke="#8f5250" stroke-width="7"/>
+ </g>
+ <g data-azg="boots" fill="#e2ab68"><path data-azg="rear-foot" d="M-5-1h10v3H-5z"/><path data-azg="front-foot" d="M-5-1h10v3H-5z"/></g>
+ <g data-azg="tunic">
+  <path fill="#302333" d="M-13-25h26v3h6v12h-4v16h-7v7H-8V6h-7v-16h-4v-12h6z"/>
+  <path fill="#52313a" d="M-12-22h24v3h4v9H-16v-9h4z"/>
+  <path fill="#8f5250" d="M-12-12h24V3H7v5H-7V3h-5z"/>
+  <path fill="#e2ab68" d="M-12-7h24v3h-24z"/><path fill="#d33a51" d="M-4-8h8v6h-8z"/>
+ </g>
+ <g data-azg="back-arm">
+  <path data-azg="arm-back-b" fill="#211a24"/>
+  <path data-azg="arm-back-a" fill="#52313a"/>
+  <path data-azg="back-guard" fill="#b8544e"/>
+  <path data-azg="back-cuff" fill="#df895e"/>
+  <path data-azg="back-fist" fill="#c78e61"/>
+ </g>
+ <g data-azg="lead-arm">
+  <path data-azg="arm-lead-b" fill="#211a24"/>
+  <path data-azg="arm-lead-a" fill="#52313a"/>
+  <path data-azg="lead-guard" fill="#b8544e"/>
+  <path data-azg="cuff" fill="#df895e"/>
+ </g>
+ <g data-azg="staff">
+  <path data-azg="shaft-shadow" fill="none" stroke="#3d2732" stroke-width="3.5"/>
+  <path data-azg="shaft" fill="none" stroke="#be9068" stroke-width="1.65"/>
+  <path data-azg="tip" d="M-9-3h4v-2h4v2h4v1h3v4H3v1h-4v2h-4V3h-4z" fill="#69b493"/>
+  <path data-azg="tip-edge" d="M-6-1h9v1h3v2h-9v1h-3z" fill="#bbdda0"/>
+ </g>
+ <path data-azg="grip" d="M-3-4H3V3H-3z" fill="#d69465"/>
+</g>
+<g class="ember" fill="#fbd38b"><path d="M10 79h1v2h-1zm59 7h1v1h-1zm-2-22h1v1h-1z"/></g><g class="ember late" fill="#a8ce91"><path d="M14 86h1v1h-1zm46-10h1v1h-1z"/></g>
+</svg>

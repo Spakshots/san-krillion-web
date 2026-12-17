@@ -1,0 +1,63 @@
+/* Personal winner ticket; the shared name-only result remains unchanged. */
+.az-in-match .az-winner.az-victory-active{width:min(88%,385px);max-height:calc(100svh - 32px);overflow:auto;box-sizing:border-box;padding:clamp(.66rem,2.4vw,1rem);gap:.54rem;border:2px solid #d3a166;border-radius:12px;background:linear-gradient(150deg,#3a2530,#24191f 62%);box-shadow:0 0 0 1px #261724,0 8px 28px #17111db9,inset 0 0 0 1px #f5b97826;}
+.az-victory-active>#az-winner-name{display:none}
+.az-victory-card{min-width:0;width:100%;color:#fff3d8;display:grid;gap:.66rem}
+.az-victory-head{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.8rem;position:relative;padding:.18rem .18rem .62rem;border-bottom:1px solid #b68a664e;isolation:isolate}
+.az-victory-head::after{content:"";position:absolute;inset:0;z-index:-1;opacity:.28;pointer-events:none;background:radial-gradient(ellipse at 10% 30%,#ad753643,transparent 58%),repeating-linear-gradient(0deg,transparent 0 3px,#ebba7b20 3px 4px)}
+.az-victory-medal{display:block;width:clamp(2.7rem,10vw,4.12rem);filter:drop-shadow(0 3px 0 #21161d) drop-shadow(0 0 10px #d2a76338);animation:az-victory-medal .5s cubic-bezier(.21,.74,.31,1) both}
+.az-victory-copy{min-width:0}
+.az-victory-kicker{font:700 clamp(.52rem,2vw,.68rem)/1.2 "Mesa Pixel",monospace;color:#a7dabe;letter-spacing:.1em;white-space:nowrap}
+.az-winner .az-victory-title{margin:.06rem 0 .11rem;color:#ffdf92;font:800 clamp(1.9rem,8vw,2.75rem)/.93 "Mesa Pixel",monospace;letter-spacing:-.035em;text-shadow:0 2px #72413b}
+.az-victory-title:focus-visible{outline:2px solid #a7dabe;outline-offset:2px}
+.az-winner .az-victory-byline{color:#e2c5ab;font:500 clamp(.66rem,2.3vw,.78rem)/1.2 system-ui,sans-serif;margin:.18rem 0 0;overflow-wrap:anywhere}
+.az-victory-stats{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.34rem;margin:0;padding:0}
+.az-victory-stat{min-width:0;display:grid;grid-template-rows:auto auto;gap:.2rem;padding:.36rem .42rem .39rem;border:1px solid #a382633f;border-radius:5px;background:linear-gradient(125deg,#312a2dd0,#251e25);animation:az-victory-stat-rise .36s cubic-bezier(.18,.7,.29,1) both;animation-delay:calc(85ms + 58ms * var(--az-victory-index,0))}
+.az-victory-stat[data-stat=points]{border-color:#ba93696e}
+.az-victory-label{grid-row:2;font:600 clamp(.61rem,2.2vw,.73rem)/1.16 system-ui,sans-serif;color:#e5c8b1}
+.az-victory-value{grid-row:1;margin:0;font:750 clamp(1.04rem,5vw,1.45rem)/1 "Mesa Pixel",monospace;color:#fff1ba;overflow-wrap:anywhere}
+.az-victory-icon{display:inline-block;min-width:1.03rem;color:#90cfab;font:700 .78em/1 "Mesa Pixel",monospace}
+.az-victory-stat[data-stat=hearts] .az-victory-icon{color:#ff9d9e}
+.az-victory-stat[data-stat=points] .az-victory-icon{color:#f4ca7f}
+.az-victory-settled .az-victory-stat,.az-victory-settled .az-victory-medal{animation:none}
+@keyframes az-victory-stat-rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes az-victory-medal{0%{opacity:0;transform:translateY(6px) scale(.85)}58%{opacity:1;transform:translateY(-2px) scale(1.03)}100%{opacity:1;transform:none}}
+@media(max-height:450px) and (orientation:landscape){.az-in-match .az-winner.az-victory-active{max-height:calc(100svh - 20px)}.az-victory-card{gap:.44rem}.az-victory-head{padding-bottom:.38rem}.az-victory-medal{width:2.76rem}.az-winner .az-victory-title{font-size:2rem}}
+@media(prefers-reduced-motion:reduce){.az-victory-stat,.az-victory-medal{animation:none!important}}
+
+.az-victory-emblem{position:relative;line-height:0;isolation:isolate}
+.az-victory-emblem::before,.az-victory-emblem::after{
+ content:"";position:absolute;z-index:1;inset:50% auto auto 50%;width:3px;height:3px;
+ background:#fff0b5;pointer-events:none;opacity:0;box-shadow:10px -8px #9cebca,-11px 8px #f0bc79;
+ animation:az-victory-pixels 620ms 95ms ease-out both;
+}
+.az-victory-emblem::after{background:#acead1;box-shadow:-11px -8px #ffe2a5,11px 8px #f0bc79;animation-delay:166ms;rotate:60deg}
+.az-victory-settled .az-victory-emblem::before,.az-victory-settled .az-victory-emblem::after{animation:none}
+.az-victory-count{font-variant-numeric:tabular-nums}
+@keyframes az-victory-pixels{
+ 0%{opacity:0;transform:translate(-50%,-50%) scale(.35)}
+ 34%{opacity:.92}
+ 100%{opacity:0;transform:translate(-50%,-50%) scale(3.2)}
+}
+@media(prefers-reduced-motion:reduce){.az-victory-emblem::before,.az-victory-emblem::after{animation:none!important}}
+
+/* Results overlay the existing scene; no track, guardian, or seat reflow. */
+.az-in-match .az-courtyard > .az-winner:not([hidden]){
+ position:absolute;left:50%;top:min(50%,50dvh);transform:translate(-50%,-50%);
+ width:min(94%,385px);max-height:calc(100dvh - 24px);
+ overflow:auto;padding:clamp(.42rem,1.45vmin,.84rem);
+}
+.az-in-match .az-courtyard > .az-winner.az-victory-active{gap:.36rem}
+.az-winner .az-victory-title{white-space:nowrap;font-size:clamp(1.35rem,5.65vmin,2.15rem)}
+.az-winner .az-victory-head{padding:.1rem .1rem .35rem;gap:.54rem}
+.az-winner .az-victory-medal{width:clamp(2rem,8vmin,3.15rem)}
+.az-winner .az-victory-card{gap:.4rem}
+.az-winner .az-victory-stat{padding:.3rem .37rem}
+.az-winner #az-rematch:not([hidden]){min-height:38px}
+
+/* A tiny copy of the arena's actual Aztec sprite fits in the header row. */
+.az-victory-head:has(.az-victory-mascot){grid-template-columns:auto minmax(0,1fr) auto}
+.az-victory-mascot{
+ display:block;align-self:center;width:clamp(25px,7vmin,42px);height:auto;
+ max-height:54px;object-fit:contain;image-rendering:pixelated;
+ filter:drop-shadow(0 1px 1px #241724);
+}
