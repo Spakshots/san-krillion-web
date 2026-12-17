@@ -27,7 +27,7 @@
  let session=null,room=null,dispatching=false,polling=false,pollId=null,epoch=0,failures=0,phase='',lastSpeaker='',lastPrompt='',pageWasOpen=false;
  try{const saved=JSON.parse(stored(sessionStorage,key)||'null');if(saved?.token&&saved?.code)session=saved}catch{}
  const panel=$('#az-controls');
- panel.innerHTML=`<header class="az-head"><a class="az-back" href="./"><span aria-hidden="true">‹</span> San Krillion</a><p class="az-kicker">FRIENDS ONLY</p><h1 id="az-title" tabindex="-1">Aztec Mode</h1></header>
+ panel.innerHTML=`<header class="az-head"><a class="az-back" href="./" aria-label="San Krillion home"><img src="./assets/art/mark.svg" alt="" width="37" height="37"></a><p class="az-kicker">FRIENDS ONLY</p><h1 id="az-title" tabindex="-1">Aztec Mode</h1></header>
  <div class="az-body">
  <section class="az-entry" aria-label="Find your private party">
  <p>Pass the fuse. Keep your last heart.</p>
