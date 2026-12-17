@@ -19,7 +19,11 @@
  }
  function mark(kind){document.documentElement.dataset.azArenaCue=kind}
  function arm(event){
-  if(!event.isTrusted||!event.target?.closest?.('#az-modal,.az-launch,#az-arena')||!soundEnabled())return;
+  if(!event.isTrusted||!event.target?.closest?.('#az-modal,.az-launch,#az-arena'))return;
+  armTrackContext();
+ }
+ function armTrackContext(){
+  if(!soundEnabled())return;
   try{
    const Context=window.AudioContext||window.webkitAudioContext;
    if(!Context)return;
@@ -157,5 +161,20 @@
    MesaSfx.play('brake');mark('join-brake');
   }else play('join-brake',key);
  }
- window.SanAztecAudio=Object.freeze({travel,stopTravel,countdown,play,armBrake,brake,getContext:()=>audio});
+ let scoreTrackFrame=0;
+ function scoreRide(duration,returning,active){
+  if(scoreTrackFrame){cancelAnimationFrame(scoreTrackFrame);scoreTrackFrame=0;stopTravel()}
+  if(!Number.isFinite(duration)||duration<50||!soundEnabled()||document.hidden)return;
+  armTrackContext();stopTravel();
+  const started=performance.now();
+  function tick(now){
+   if(!active()||document.hidden||!soundEnabled()||now-started>=duration){
+    scoreTrackFrame=0;stopTravel();return;
+   }
+   travel(Math.max(0,(now-started)/duration),returning);
+   scoreTrackFrame=requestAnimationFrame(tick);
+  }
+  scoreTrackFrame=requestAnimationFrame(tick);
+ }
+ window.SanAztecAudio=Object.freeze({travel,stopTravel,scoreRide,countdown,play,armBrake,brake,getContext:()=>audio});
 })();

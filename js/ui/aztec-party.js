@@ -41,15 +41,14 @@
  panel.innerHTML=`<header class="az-head"><a class="az-back" href="./" aria-label="San Krillion home"><img src="./assets/art/mark.svg" alt="" width="37" height="37"></a><p class="az-kicker">FRIENDS ONLY</p><h1 id="az-title" tabindex="-1">Aztec Arena</h1><img class="az-entry-mascot" src="./assets/aztec/guardian.svg?v=3" alt="" width="36" height="50"></header>
  <div class="az-body">
  <section class="az-entry" aria-label="Find your private party">
- <p>Pass the turn. Keep your last heart.</p>
- <p class="az-hint">Your party can see what you type in the answer box.</p>
+ <p>Timed San Krillion with friends.</p>
  <form id="az-entry-form">
  <label for="az-nickname">Nickname</label><input id="az-nickname" maxlength="40" required autocomplete="nickname" placeholder="Your name">
  <div class="az-joingroup"><label class="az-join-label" for="az-code">Invite code<input id="az-code" autocapitalize="characters" maxlength="6" spellcheck="false" autocomplete="off" placeholder="2-digit code"></label>
  <button class="az-btn az-btn--bright" type="submit">Join party</button></div>
  <button class="az-btn" id="az-create" type="button">Host a party</button>
  </form>
- <details class="az-rules"><summary>How to play</summary><ul><li>Enter a valid answer to pass play to the next rider. Every rider gets a fresh timer.</li><li>Valid answers can only be used once per prompt. Rare answers earn progress toward another heart.</li><li>If your time runs out, you lose a heart. Last rider with a heart wins.</li></ul></details>
+ <details class="az-rules"><summary>How to play</summary><ul><li>Enter a valid answer to pass play to the next rider. Every rider gets a fresh timer.</li><li>Valid answers can only be used once per prompt. Rare answers earn progress toward another heart.</li><li>If your time runs out, you lose a heart. Last rider with a heart wins.</li><li>Your party can see your answer as you type.</li></ul></details>
  </section>
  <section class="az-lobby" hidden aria-label="Private room">
  <div class="az-ticket"><div><p class="az-kicker">Room code</p><strong id="az-room-code"></strong></div>

@@ -371,7 +371,7 @@ function mount(markup,navName='play',focus=true,scene=false){
 }
 function stop(){clearInterval(timer);timer=null}
 function midnightAfter(now){const start=+now,d=M.cityDate(now);let lo=start,hi=start+27*3600000;while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(M.cityDate(new Date(mid))===d)lo=mid;else hi=mid}return hi}
-let homeDay='',resetAt=0,playedEntrance=false;
+let homeDay='',resetAt=0,playedEntrance=false,scoreRevisitTicket=false;
 function homeClock(){const target=$('#rollover');if(!target)return;const now=new Date(),day=M.cityDate(now);if(homeDay!==day){homeDay=day;resetAt=midnightAfter(now);if(target.dataset.day!==day){home(false);return}}const sec=Math.max(0,Math.round((resetAt-now)/1000));target.textContent='Next route in '+[Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(x=>String(x).padStart(2,'0')).join(':')}
 function revealFirstArrival(view){
  function launch(){
@@ -392,7 +392,9 @@ function revealFirstArrival(view){
  else launch();
 }
 function home(focus=true){
- stop();MesaWorld.to(0);const d=today(),done=db.results[d],pending=db.pending?.day===d,ready=!done&&!pending;
+ stop();const scoreRideBack=scoreRevisitTicket&&!!main.querySelector('.run-ticket');
+ scoreRevisitTicket=false;
+ const travelMs=MesaWorld.to(0);const d=today(),done=db.results[d],pending=db.pending?.day===d,ready=!done&&!pending;
  const carried=globalThis.SanHomeReturn?.consume();
  const returning=Boolean(carried||main.querySelector('.run-ticket'));
  const intro=!returning&&!playedEntrance&&!matchMedia('(prefers-reduced-motion: reduce)').matches;playedEntrance=true;
@@ -402,6 +404,7 @@ function home(focus=true){
  <div class="scene-bottom"><form id="board-form" class="boarding"><button class="board-button${ready?' board-ready':''}" type="submit">${done?'View today’s score':pending?'Resume daily':'Begin Ride'}</button></form>
  <div class="scene-under"><button class="scene-how" data-go="choose-practice" aria-haspopup="dialog">Unlimited practice</button><button class="scene-how" data-go="help">How to play</button><button class="scene-how arrival-replay" id="hear-trolley" type="button" aria-label="Hear trolley: replay the arrival with sound"><span aria-hidden="true">♪</span> Hear trolley</button></div>
  <p class="scene-credits" id="rollover" data-day="${d}">New route at midnight Pacific.</p></div></section>`,'play',focus,true);
+ if(scoreRideBack&&prefs.sound){const view=$('.title-screen');globalThis.SanAztecAudio?.scoreRide(travelMs,true,()=>view?.isConnected&&!$('#az-modal[open]'));}
  if(intro)revealFirstArrival($('.title-screen'));
  else if(returning)queueMicrotask(()=>globalThis.SanHomeReturn?.play());
  $('#hear-trolley').addEventListener('click',e=>{
@@ -510,7 +513,7 @@ function start(mode,day=today(),pick,facultyPreference){
  if(!(mode==='daily'&&db.results[day])&&!validRider(prefs.rider||'')){
   editRider(()=>start(mode,day,pick,facultyPreference));return
  }
- if(prefs.sound)MesaSfx.arm();stop();if(mode==='daily'&&db.results[day]){chime('advance');result={...db.results[day],tiered:!!db.results[day].tiered,mode,day};showResults();return}
+ if(prefs.sound)MesaSfx.arm();stop();if(mode==='daily'&&db.results[day]){chime('advance');result={...db.results[day],tiered:!!db.results[day].tiered,mode,day};showResults(!!main.querySelector('#board-form'));return}
  // Reset only unfinished copies of the replaced launch lineup. Completed tickets,
  // pending score submissions and date-keyed leaderboards remain untouched.
  if(mode==='daily'&&day===DEC15_QUESTION_FIX&&db.pending?.day===day&&db.pending.routeIds?.[0]==='topic-dec15-design-title'){
@@ -886,11 +889,11 @@ function animateScoreDisclosures(ticket,prepareStop){
   move(d,open)
  })
 }
-function showResults(){
- stop();const r=result,n=M.score(r.rows),z=M.distance(r.rows);
+function showResults(scoreRevisit=false){
+ stop();const r=result,n=M.score(r.rows),z=M.distance(r.rows);scoreRevisitTicket=scoreRevisit&&r.mode==='daily';
  const preview=r.mode==='dev-preview';
  const stamp=preview?'Dev preview · '+practiceDateText(r.day):r.mode==='daily'?'Route #'+M.number(r.day):r.mode==='archive'?'Archive #'+M.number(r.day):r.mode==='replay'?'Daily replay · '+practiceDateText(r.day):Number.isInteger(r.pack)?practiceDisplayName(r.pack):'Practice';
- MesaWorld.to(z);mount(ride(`<div class="result-inner run-shell"><article class="run-ticket simple-ticket" aria-labelledby="run-title">
+ const travelMs=MesaWorld.to(z);mount(ride(`<div class="result-inner run-shell"><article class="run-ticket simple-ticket" aria-labelledby="run-title">
   <div class="scorecard-brand"><span class="score-wordmark">San Krillion</span><span class="simple-route">${stamp}</span></div>
   <header class="simple-score"><div><h1 id="run-title">${n}<span> pts</span></h1></div>
   ${roundKey(r)?'<div class="simple-standing" id="compare-result" role="status"></div>':''}</header>
@@ -900,6 +903,7 @@ function showResults(){
   ${preview?'<p class="caption" id="dev-preview-replay-status" role="status">No scores saved or posted.</p>':''}
   <footer class="simple-actions">${r.mode==='practice'?`<button class="btn primary" data-go="${facultyReleaseEnabled()&&![SAN_FACULTY_PRACTICE_EDITION,SAN_CATEGORY_PRACTICE_EDITION].includes(r.edition)?'ranked-practice-next':'practice'}"${Number.isInteger(r.pack)?` data-day="${(r.pack+1)%PRACTICE_PACKS.length}"`:''}>Next practice</button>`:''}${preview?'<button class="btn primary" data-go="dev-preview-again">Play again</button>':'<button class="btn share-score-trigger" data-go="share" aria-haspopup="dialog">Share scorecard</button>'}<button class="btn ${r.mode==='practice'?'quiet':'primary quiet'}" data-go="home">Back to campus</button></footer>
  </article></div>`,'ride-results',z),r.mode==='archive'?'archive':'play');
+ if(scoreRevisitTicket&&prefs.sound){const view=$('.simple-ticket');globalThis.SanAztecAudio?.scoreRide(travelMs,false,()=>view?.isConnected);}
  globalThis.SanCardPop?.play($('.simple-ticket'),'ticket');
  SanShareCard.warm();
  const prepareStop=details=>{const row=r.rows[Number(details.dataset.stop)];mountAnswerExplorer(details,forQuestion(r,row?.id))};
