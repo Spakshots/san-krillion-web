@@ -1280,5 +1280,6 @@ function installTitlePull(){
  window.addEventListener('blur',reset);
 }
 installTitlePull();
+if(globalThis.SanBootDaily?.homeArrival())playedEntrance=true;
 home(false);setInterval(homeClock,1000);
 })();
