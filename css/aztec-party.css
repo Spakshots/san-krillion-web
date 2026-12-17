@@ -145,3 +145,28 @@
 
 .az-in-match .az-pit{transform:translateY(clamp(24px,4.8dvh,51px))}
 @media (orientation:landscape) and (max-height:480px){.az-in-match .az-pit{transform:translateY(4dvh)}}
+
+/* The real home remains underneath the native lobby dialog, until dispatch. */
+.az-modal{box-sizing:border-box;padding:0;border:1px solid #a77961;border-radius:14px;background:#271921;color:var(--az-white);width:min(94vw,440px);max-width:none;max-height:min(87dvh,775px);overflow:auto;box-shadow:0 24px 90px #150d19a6;font:400 14px/1.5 "Plex Readout",ui-monospace,monospace;text-align:left;letter-spacing:normal}
+.az-modal:not([open]){display:none!important}
+.az-modal::backdrop{background:#150d20a3;backdrop-filter:blur(2px)}
+.az-modal:not(.az-ride-open) .az-layout{display:block;min-height:0}
+.az-modal:not(.az-ride-open) .az-control-rail{position:static;min-height:0;max-height:none;overflow:visible;border:0;box-shadow:none}
+.az-modal.az-ride-open{inset:0;margin:0;width:100%;height:100dvh;max-height:none;border:0;border-radius:0;overscroll-behavior:contain;box-shadow:none}
+.az-modal.az-ride-open::backdrop{background:#20151c;backdrop-filter:none}
+.az-modal.az-ride-open .az-layout{width:100%;min-height:100%}
+.az-modal.az-boarding{background:#251921}
+.az-modal.az-boarding[data-light=day]{background:linear-gradient(#1c1d233d,#210b2235),url('../assets/art/world-day-clean.webp') left center/auto 100% no-repeat #3386b0}
+.az-modal.az-boarding[data-light=sunset]{background:linear-gradient(#1c1d233d,#210b2235),url('../assets/art/world-night-clean.webp') left center/auto 100% no-repeat #514573}
+.az-modal.az-boarding[data-light=night]{background:linear-gradient(#1c1d233d,#210b2235),url('../assets/art/world-night-composed.webp') left center/auto 100% no-repeat #211b38}
+.az-modal.az-boarding #az-controls{visibility:hidden}
+.az-boarding-message{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:.75rem 1rem;margin:0;border:1px solid #a77961;border-radius:8px;background:#261c29e8;text-align:center}
+.az-modal.az-ride-open .az-control-rail{box-sizing:border-box}
+body.az-standalone{min-height:100dvh;background:#251921 url('../assets/art/world-night-clean.webp') 10% center/auto 100% no-repeat}
+body.az-standalone #az-arena:not(.az-layout){display:none}
+
+/* Results float over the fixed arena. Sidebar content never changes scene width. */
+.az-in-match .az-winner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;width:min(86%,360px);display:grid;justify-items:start;padding:1rem 1.15rem;border:1px solid #d3a486;border-radius:10px;background:#2a1a23f4;box-shadow:0 12px 38px #20101bc9}
+.az-in-match .az-winner p{margin:0}
+.az-modal.az-boarding .az-boarding-message{z-index:1}
+.az-modal.az-boarding .az-courtyard[aria-hidden=true]{pointer-events:none}

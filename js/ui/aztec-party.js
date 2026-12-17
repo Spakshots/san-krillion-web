@@ -3,24 +3,23 @@
  'use strict';
  const api=new URL(globalThis.SAN_AZTEC_API || 'https://san-krillion-aztec.idealpark8192.chatgpt.site/api/aztec-party',location.href);
  const key='sk-aztec-party-v1', nameKey='sk-aztec-name-v1';
- const arena=document.querySelector('#az-arena');
+ const standalone=document.querySelector('#az-arena');
  const inUrl=new URL(location.href);
  const cleanCode=value=>String(value??'').toUpperCase().replace(/[^A-HJ-NP-Z]/g,'').slice(0,6);
  const invite=cleanCode(inUrl.searchParams.get('code')||inUrl.searchParams.get('aztec'));
+ const modal=document.createElement('dialog');
+ modal.id='az-modal';modal.className='az-modal az-page';
+ modal.setAttribute('aria-labelledby','az-title');
+ let arena=standalone;
  if(!arena){
-  const arenaUrl=new URL('./aztec.html',location.href);
-  if(invite.length===6){arenaUrl.searchParams.set('code',invite);location.replace(arenaUrl);return}
-  const mount=()=>{
-   const form=document.querySelector('#board-form');
-   if(!form||form.nextElementSibling?.classList.contains('az-launch'))return;
-   const link=document.createElement('a');link.className='az-launch';link.href=arenaUrl.href;
-   link.innerHTML='<svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 18h20v-3h-4v-3h-3V9h-2V5h-2v4H9v3H6v3H2z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 2l3 2-3 2m20-4-3 2 3 2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Aztec Mode</span>';
-   form.after(link);
-  };
-  const main=document.querySelector('#main');
-  if(main)new MutationObserver(mount).observe(main,{childList:true});
-  mount();return;
- }
+  modal.innerHTML='<div id="az-arena" class="az-layout"><section class="az-control-rail" id="az-controls" aria-labelledby="az-title" tabindex="-1"></section><section class="az-courtyard" aria-label="Aztec Mode courtyard" hidden><div class="az-arena-mark" aria-hidden="true"><span>San Krillion</span><strong>Aztec Mode</strong><small>THE MESA ARENA</small></div><div class="az-pit"><div class="az-ring" aria-hidden="true"></div><div class="az-guardian"><img src="./assets/aztec/guardian.svg" alt="" width="160" height="224"></div><ul class="az-seats" aria-label="Riders in the courtyard"></ul></div></section></div>';
+  arena=modal.querySelector('#az-arena');
+ }else modal.append(arena);
+ document.body.append(modal);
+ const boardingMessage=document.createElement('p');
+ boardingMessage.className='az-boarding-message';boardingMessage.setAttribute('role','status');
+ boardingMessage.hidden=true;boardingMessage.textContent='Riders are on their way to the arena.';
+ modal.append(boardingMessage);
  const $=(selector,base=document)=>base.querySelector(selector);
  const stored=(storage,k)=>{try{return storage===localStorage?localStorage.getItem(k):sessionStorage.getItem(k)}catch{return null}};
  const put=(storage,k,value)=>{try{value==null?storage.removeItem(k):storage.setItem(k,value)}catch{}};
@@ -57,7 +56,7 @@
  <p id="az-status" class="az-status" role="status"></p>
  </div>`;
  const gamePanel=panel.querySelector('.az-game');
- $('.az-courtyard',arena).append(gamePanel);
+ $('.az-courtyard',arena).append(gamePanel,panel.querySelector('.az-winner'));
  const statusNode=panel.querySelector('#az-status');
  const q=s=>$(s,arena), status=msg=>{if(q('#az-status').textContent!==msg)q('#az-status').textContent=msg};
  const controls=['#az-create','#az-entry-form button[type=submit]','#az-start','#az-rematch','#az-settings-form button','#az-leave','#az-guess button'];
@@ -70,18 +69,18 @@
   input.type='number';input.required=true;input.min=min;input.max=max;input.step=1;input.name=key;
   lab.append(label,input);q('.az-options').append(lab);
  }
- const roomUrl=code=>{const url=new URL('./aztec.html',location.href);url.searchParams.set('code',code);return url};
+ const roomUrl=code=>{const url=new URL('./',location.href);url.searchParams.set('aztec',code);return url};
  function setSession(next){
   session=next;put(sessionStorage,key,session?JSON.stringify(session):null);
  }
  function setAddress(code){
   const url=new URL(location.href);
   url.searchParams.delete('aztec');
-  if(code)url.searchParams.set('code',code);else url.searchParams.delete('code');
+  url.searchParams.delete('code');if(code)url.searchParams.set(standalone?'code':'aztec',code);
   if(url.href!==location.href)history.replaceState(history.state,'',url);
  }
  function schedule(){
-  clearTimeout(pollId);if(!session)return;
+  clearTimeout(pollId);if(!modal.open||!session)return;
   const boarding=Number(room?.boardingMs)||0;
   const delay=document.hidden?2500:boarding>0?Math.max(120,Math.min(500,boarding+30)):isPlaying(room?.phase)?900:1750;
   pollId=setTimeout(async()=>{await refresh();schedule()},delay);
@@ -91,14 +90,20 @@
  function render(){
   q('.az-entry').hidden=Boolean(room||session);
   q('.az-lobby').hidden=!room||room.phase!=='lobby';
-  const inMatch=!!room&&isPlaying(room.phase);
-  q('.az-game').hidden=!inMatch;
-  arena.classList.toggle('az-in-match',inMatch);
+  const inMatch=!!room&&isPlaying(room.phase),finished=!!room&&isFinished(room.phase);
+  const boarding=inMatch&&Number(room?.boardingMs)>0;
+  modal.classList.toggle('az-ride-open',inMatch||finished);
+  modal.classList.toggle('az-boarding',boarding);
+  boardingMessage.hidden=!boarding;
+  q('.az-courtyard').hidden=(!inMatch&&!finished)||(boarding&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if(boarding)q('.az-courtyard').setAttribute('aria-hidden','true');else q('.az-courtyard').removeAttribute('aria-hidden');
+  q('.az-game').hidden=!inMatch||boarding;
+  arena.classList.toggle('az-in-match',inMatch||finished);
   const statusHost=inMatch?q('.az-match-status'):q('.az-body');
   if(statusNode.parentNode!==statusHost)statusHost.append(statusNode);
   if(!inMatch)q('#az-used-panel').open=false;
   q('.az-winner').hidden=!room||!isFinished(room.phase);
-  q('.az-players').hidden=!room||isPlaying(room.phase);
+  q('.az-players').hidden=!room||inMatch||finished;
   q('#az-footer').hidden=!session;
   controls.forEach(s=>{q(s).disabled=dispatching});
   renderArena();
@@ -106,7 +111,6 @@
   if(!room)return;
   const p=room.phase, me=room.players?.find(u=>u.you);
   const host=room.isHost??me?.host;
-  const boarding=Number(room.boardingMs)>0;
   const mine=!boarding&&Boolean(room.turnIsYou??me?.active);
   const turn=room.players?.find(u=>u.active||u.turn);
   const settings=room.settings||{};
@@ -209,7 +213,7 @@
   return msgs[err] || (/[\s.]/.test(err)&&err.length<180?err:defaultMessage);
  }
  async function refresh(){
-  if(!session||dispatching||polling)return;
+  if(!modal.open||!session||dispatching||polling)return;
   polling=true;const id=epoch;
   try{
    const data=await req(null);
@@ -263,11 +267,49 @@
   try{if(navigator.share){await navigator.share({title:'San Krillion · Aztec Mode',text:'Join my private San Krillion party.',url});return}await copy(url);status('Invite link copied.')}
   catch(e){if(e.name!=='AbortError')status('Send your friend this invite code: '+room.code)}
  });
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();schedule()}});
+ function showParty(){
+  if(modal.open)return;
+  const sun=globalThis.Mesa?.sunAngle(new Date());
+  modal.dataset.light=Number.isFinite(sun)?(sun>=-6&&sun<=6?'sunset':sun>6?'day':'night'):'night';
+  modal.showModal();
+  render();
+  if(session){status('Connecting to your party…');refresh();schedule()}
+  else if(invite.length===6)q('#az-code').focus({preventScroll:true});
+  else q('#az-nickname').focus({preventScroll:true});
+ }
+ function goHome(e){
+  if(standalone)return;
+  e?.preventDefault();
+  modal.close();
+  setAddress(null);
+ }
+ modal.addEventListener('close',()=>{
+  clearTimeout(pollId);epoch++;
+  globalThis.SanAztecArrival?.update(null);
+ });
+ modal.addEventListener('cancel',e=>{
+  e.preventDefault();
+  if(standalone)location.assign('./');else goHome(e);
+ });
+ q('.az-back').addEventListener('click',goHome);
+ document.addEventListener('visibilitychange',()=>{if(modal.open&&!document.hidden){refresh();schedule()}});
  if(session&&invite.length===6&&session.code!==invite){setSession(null)}
  q('#az-nickname').value=stored(localStorage,nameKey)||'';
  if(invite.length===6)q('#az-code').value=invite;
- render();
- if(session){status('Connecting to your party…');refresh();schedule()}
- window.addEventListener('pageshow',e=>{if(e.persisted){epoch++;refresh();schedule()}});
+ if(!standalone){
+  const mount=()=>{
+   const form=document.querySelector('#board-form');
+   if(!form||form.nextElementSibling?.classList.contains('az-launch'))return;
+   const link=document.createElement('a');link.className='az-launch';link.href='./aztec.html';
+   link.setAttribute('aria-haspopup','dialog');
+   link.innerHTML='<svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 18h20v-3h-4v-3h-3V9h-2V5h-2v4H9v3H6v3H2z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 2l3 2-3 2m20-4-3 2 3 2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Aztec Mode</span>';
+   link.addEventListener('click',e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();showParty()}});
+   form.after(link);
+  };
+  const main=document.querySelector('#main');
+  if(main)new MutationObserver(mount).observe(main,{childList:true});
+  mount();
+ }
+ if(standalone||invite.length===6)showParty();
+ window.addEventListener('pageshow',e=>{if(e.persisted&&modal.open){epoch++;refresh();schedule()}});
 })();
