@@ -573,9 +573,14 @@
   }
   put(localStorage,nameKey,name);
   const result=await act(action,{name,...(joining?{code}:{})});
-  if(!joining||!modal.open||attempt!==joinAttempt)return;
-  if(!result?.room){globalThis.SanAztecAudio?.brake(attempt);return}
+  if(!modal.open||(joining&&attempt!==joinAttempt))return;
+  if(!result?.room){if(joining)globalThis.SanAztecAudio?.brake(attempt);return}
   if(room?.phase==='lobby'){
+   if(!joining){
+    globalThis.SanCardPop?.play(modal,'ticket');
+    const codeReadout=q('#az-room-code');codeReadout.tabIndex=-1;codeReadout.focus({preventScroll:true});
+    return;
+   }
    globalThis.SanCardPop?.play(q('.az-ticket'),'join');
    globalThis.SanCardPop?.play(q('.az-players'),'ticket',55);
    const codeReadout=q('#az-room-code');codeReadout.tabIndex=-1;codeReadout.focus({preventScroll:true});
