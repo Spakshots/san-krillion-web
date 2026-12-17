@@ -32,10 +32,10 @@
    if(main.contains(shell))throw Error('Daily did not mount');
    ready=true;main.removeAttribute('aria-busy');
    if(homeArrival){
-    parking=MesaWorld.arrive(()=>{
+    parking=waitForNamePrompt().then(()=>MesaWorld.arrive(()=>{
      const pref=fromStorage().prefs;
      if(pref?.sound!==false&&pref?.soundMode!=='off'&&!document.querySelector('dialog[open]'))MesaSfx.play('arrive');
-    });
+    }));
     if(action){
      const button=main.querySelector('#board-form .board-button');
      if(button&&queuedRide)button.textContent='Boarding…';
@@ -98,6 +98,14 @@
  }
  // The first frame is for the homepage; the next starts loading the route.
  const nameDialog=document.getElementById('first-rider');
+ function waitForNamePrompt(){
+  if(!nameDialog?.open)return Promise.resolve();
+  // Keep the trolley offscreen while the player is typing. Give the
+  // browser a paint to remove the modal backdrop before it rolls in.
+  return new Promise(resolve=>nameDialog.addEventListener('close',()=>{
+   requestAnimationFrame(()=>requestAnimationFrame(resolve));
+  },{once:true}));
+ }
  const validName=n=>/^[A-Za-z0-9][A-Za-z0-9 _-]{1,38}[A-Za-z0-9]$/.test(String(n||''));
  function offerName(){
   const snapshot=fromStorage();
