@@ -356,16 +356,27 @@
   clearInterval(clockTicker);clockTicker=setInterval(tickClock,85);
   render();
   if(session){status('Connecting to your party…');refresh();schedule()}
+  else if(matchMedia('(any-pointer: coarse)').matches)q('#az-title').focus({preventScroll:true});
   else if(invite.length===6)q('#az-code').focus({preventScroll:true});
   else q('#az-nickname').focus({preventScroll:true});
  }
  function goHome(e){
-  if(standalone)return;
   e?.preventDefault();
+  if(standalone){location.assign('./');return}
   modal.close();
   setAddress(null);
  }
+ let backdropPointer=false;
+ function isBackdrop(event){
+  if(event.target!==modal||modal.classList.contains('az-ride-open'))return false;
+  const r=modal.getBoundingClientRect();
+  return event.clientX<r.left||event.clientX>=r.right||event.clientY<r.top||event.clientY>=r.bottom;
+ }
+ modal.addEventListener('pointerdown',e=>{backdropPointer=e.isPrimary&&e.button===0&&isBackdrop(e)});
+ modal.addEventListener('pointercancel',()=>{backdropPointer=false});
+ modal.addEventListener('click',e=>{const close=backdropPointer&&isBackdrop(e);backdropPointer=false;if(close)goHome(e)});
  modal.addEventListener('close',()=>{
+  backdropPointer=false;
   clearTimeout(pollId);clearInterval(clockTicker);clearTimeout(impactTimer);impact=null;epoch++;
   globalThis.SanAztecWin?.clear();
   globalThis.SanAztecArrival?.update(null);
