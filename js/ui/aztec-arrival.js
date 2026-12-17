@@ -3,7 +3,7 @@
  'use strict';
  const cutoff=3000;
  const media=matchMedia('(prefers-reduced-motion: reduce)');
- let layer=null,active=null,raf=0;
+ let layer=null,active=null,raf=0,departing=null;
  const art={Day:{plate:'world-day-clean.webp',sky:['#128ee0','#6fcfe2'],land:'#7e665e',grit:['#947a6f','#594e4b','#aa8a76','#68554f']},Sunset:{plate:'world-night-clean.webp',sky:['#693a7a','#f59a91'],land:'#65434b',grit:['#885c61','#4e3742','#ad7768','#76505a']},Night:{plate:'world-night-composed.webp',sky:['#0a1229','#24346a'],land:'#41293a',grit:['#614358','#301f31','#855b62','#4d3448']}};
  const cache=new Map();
  const train=`<svg viewBox="-70 -57 142 65" role="presentation" shape-rendering="crispEdges">
@@ -42,7 +42,19 @@
  function clear(reset=true){
   cancelAnimationFrame(raf);raf=0;
   layer?.remove();layer=null;
+  departing?.remove();departing=null;
   if(reset)active=null;
+ }
+ // Once the server marks arrival, fade the already-rendered jungle frame.
+ // No other art element is created, and the arena countdown runs underneath.
+ function fadeToArena(){
+  if(!layer)return;
+  cancelAnimationFrame(raf);raf=0;
+  const frame=layer;layer=null;active=null;departing=frame;
+  const cleanup=()=>{if(departing===frame)departing=null;frame.remove()};
+  frame.addEventListener('animationend',cleanup,{once:true});
+  frame.classList.add('az-arrival-destination');
+  setTimeout(cleanup,540);
  }
  function cover(ctx,img,x,y,w,h){
   if(!ready(img))return;
@@ -134,7 +146,8 @@
  }
  function update(room){
   const remaining=Number(room?.travelMs??room?.boardingMs)||0;
-  if(media.matches||remaining<=0||room?.phase!=='playing'){if(active)clear();return}
+  if(media.matches||room?.phase!=='playing'){if(active||departing)clear();return}
+  if(remaining<=0){if(layer){if(Number(room.countdownMs)>0)fadeToArena();else clear()}return}
   const signature=String(room.code||'')+':'+String(room.match??'');
   if(signature===active)return;
   clear();

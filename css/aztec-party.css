@@ -171,12 +171,19 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
 
 /* Prep is distinct from the fuse: this number is just the arrival countdown. */
 .az-start-countdown{position:absolute;z-index:12;top:max(3svh,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);color:#fff6df;font-family:"Mesa Pixel",monospace;text-align:center;text-shadow:0 3px 0 #261825,0 0 14px #201322;pointer-events:none}
-.az-start-countdown strong{font:800 clamp(3.6rem,11vw,6rem)/.96 "Mesa Pixel",monospace}
+.az-start-countdown strong{display:block;transform-origin:center;font:800 clamp(3.6rem,11vw,6rem)/.96 "Mesa Pixel",monospace}
 .az-modal.az-counting #az-controls{visibility:hidden}
-.az-jab{position:absolute;z-index:110;pointer-events:none;display:block;height:5px;transform-origin:left center;background:#e5b271;box-shadow:0 0 6px #e5b2718a;animation:az-jab .5s ease-out both}
+.az-jab{position:absolute;z-index:110;pointer-events:none;display:block;height:5px;transform-origin:left center;background:#e5b271;box-shadow:0 0 6px #e5b2718a;animation:az-jab .74s linear both}
 .az-jab::after{content:"";position:absolute;inset:-5px -3px -5px auto;width:14px;background:#8fd1aa;clip-path:polygon(0 25%,40% 25%,40% 0,100% 50%,40% 100%,40% 75%,0 75%)}
-@keyframes az-jab{0%{transform:rotate(var(--aim)) scaleX(.12);opacity:0}12%{opacity:1}49%{transform:rotate(var(--aim)) scaleX(1);opacity:1}100%{transform:rotate(var(--aim)) scaleX(.35);opacity:0}}
+@keyframes az-jab{
+ 0%,13%{transform:rotate(var(--aim)) scaleX(.15);opacity:0}
+ 30%{opacity:1}
+ 55%,65%{transform:translate(var(--step-x),var(--step-y)) rotate(var(--aim)) scaleX(1);opacity:1}
+ 100%{transform:rotate(var(--aim)) scaleX(.3);opacity:0}
+}
 @media(prefers-reduced-motion:reduce){.az-jab{display:none}}
 
 @media(max-width:900px){.az-answer-dock{width:min(calc(100vw - 26px),630px)}}
 .az-answer-dock .timer{overflow:hidden}
+
+.az-guardian{transform-origin:50% 96%}
