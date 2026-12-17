@@ -25,6 +25,8 @@ const SAN_DECEMBER_ACCESSIBLE=(()=>{
  'sprint-city-communities':'Name a community on San Diego’s community planning map.',
  'spring-countymap-museum':'Name a museum in San Diego County.',
  'spring-countymap-shop':'Name a mall, shopping plaza, or major retail chain in San Diego County.',
+ 'depth-city-recreation-centers':'Name a recreation or community center in the City of San Diego.',
+ 'depth-county-official-parks':'Name a park, preserve, garden, or trail from San Diego County Parks.',
  'spring-countymap-beach':'Name a beach in San Diego County.',
  'spring-wbb-letterwinners':'Name an SDSU women’s basketball player through the 2024–25 season.',
  'spring-mens-hoops-history-letters':'Name an SDSU men’s basketball player through the 2025–26 season.',
@@ -58,7 +60,8 @@ const SAN_DECEMBER_ACCESSIBLE=(()=>{
   }
   return a;
  }
- function route(ids,day){const map=swaps[day];return ids&&map?ids.map(id=>map[id]||id):ids;}
+ const variety={"2026-12-18":{"daily-depth-faculty-2":"sprint-frats"},"2026-12-20":{"daily-depth-faculty-4":"spring-countymap-beach"},"2026-12-22":{"sprint-college-streets":"depth-city-recreation-centers","daily-depth-faculty-w2-0":"sprint-halls"},"2026-12-24":{"daily-depth-faculty-w2-2":"sprint-campusfood"},"2026-12-26":{"daily-depth-faculty-w2-4":"sprint-sororities","sprint-park-three":"depth-county-official-parks","spring-countymap-shop":"sprint-nearby-dining"},"2026-12-28":{"daily-depth-faculty-w2-6":"sprint-allmajors"},"2026-12-29":{"topic-county-public-street":"sprint-halls"},"2026-12-30":{"daily-depth-faculty-w3-1":"sprint-named-location"}};
+ function route(ids,day){const map=swaps[day],more=variety[day];return ids&&(map||more)?ids.map(id=>{const first=map?.[id]||id;return more?.[first]||first;}):ids;}
  function word(q,day){
   if(!swaps[day]||!q)return q;
   const qText=labels[q.id]||q.q.replace(/\blisted in\b(?= [A-Z])/,'in');
