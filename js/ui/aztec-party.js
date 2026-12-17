@@ -269,7 +269,7 @@
    }
    const event=room.latest;
    const note=event?.kind==='timeout'?event.name+(event.eliminated?' is out.':' lost a heart.')
-    :event?.kind==='answer'?event.by+' passed with '+event.name+' (+'+event.points+' pts)'+(event.earned?' and gained a heart!':'.'):'';
+    :'';
    if(q('.az-event').textContent!==note)q('.az-event').textContent=note;
    const used=Array.isArray(room.used)?room.used:[];
    const answerKey=JSON.stringify(used);
@@ -277,7 +277,7 @@
   }
   if(isFinished(p)){
    const w=typeof room.winner==='string'?room.winner:room.winner?.name;
-   q('#az-winner-name').textContent=w?w+' wins the match!':'The match is over';
+   q('#az-winner-name').textContent=w?w+' won':'The match is over';
    q('#az-rematch').hidden=!host;
   }
   const players=room.players||[], playerKey=JSON.stringify(players);
