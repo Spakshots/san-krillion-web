@@ -3,7 +3,7 @@
  'use strict';
  const cutoff=3000;
  const media=matchMedia('(prefers-reduced-motion: reduce)');
- let layer=null,active=null,raf=0,departing=null;
+ let layer=null,active=null,raf=0,departing=null,arrivalCue=null;
  const art={Day:{plate:'world-day-clean.webp',sky:['#128ee0','#6fcfe2'],land:'#7e665e',grit:['#947a6f','#594e4b','#aa8a76','#68554f']},Sunset:{plate:'world-night-clean.webp',sky:['#693a7a','#f59a91'],land:'#65434b',grit:['#885c61','#4e3742','#ad7768','#76505a']},Night:{plate:'world-night-composed.webp',sky:['#0a1229','#24346a'],land:'#41293a',grit:['#614358','#301f31','#855b62','#4d3448']}};
  const cache=new Map();
  const train=`<svg viewBox="-70 -57 142 65" role="presentation" shape-rendering="crispEdges">
@@ -43,17 +43,38 @@
   cancelAnimationFrame(raf);raf=0;
   layer?.remove();layer=null;
   departing?.remove();departing=null;
+  arrivalCue?.remove();arrivalCue=null;
   if(reset)active=null;
  }
- // Once the server marks arrival, fade the already-rendered jungle frame.
- // No other art element is created, and the arena countdown runs underneath.
+ // One ring of jade and gold light wakes up on the arena floor, not on the track.
+ // Keep it below the riders and countdown, and never draw it during travel.
+ function pulseCourtyard(){
+  const pit=document.querySelector('#az-modal[open] .az-pit');
+  if(!pit||media.matches)return;
+  arrivalCue?.remove();
+  const cue=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  cue.setAttribute('class','az-arrival-cue');cue.setAttribute('viewBox','0 0 320 200');
+  cue.setAttribute('preserveAspectRatio','none');cue.setAttribute('shape-rendering','crispEdges');
+  cue.setAttribute('aria-hidden','true');
+  const glyphs=Array.from({length:18},(_,i)=>{
+   const angle=2*Math.PI*(i+.5)/18;
+   const x=(160+122*Math.cos(angle))|0,y=(134+32*Math.sin(angle))|0;
+   return '<rect x="'+x+'" y="'+y+'" width="'+(i%3?4:6)+'" height="'+(i%3?2:3)+'" fill="'+(i%2?'#ffd38a':'#94f4ce')+'"/>';
+  }).join('');
+  const ring='M31 129h9v-8h20v-9h29v-7h46v-4h50v4h46v7h29v9h20v8h9v10h-9v8h-20v9h-29v7h-46v4h-50v-4H89v-7H60v-9H40v-8h-9z';
+  cue.innerHTML='<g class="az-arrival-cue-ring" fill="none"><path d="'+ring+'" stroke="#97e9c1" stroke-width="2"/><path d="'+ring+'" stroke="#efd19c" stroke-width="1" transform="translate(6 8) scale(.962 .94)"/></g><g class="az-arrival-cue-pixels">'+glyphs+'</g>';
+  arrivalCue=cue;pit.append(cue);
+  setTimeout(()=>{cue.remove();if(arrivalCue===cue)arrivalCue=null},780);
+ }
+ // The effect starts exactly when the final jungle frame begins to fade.
+ // The countdown is still driven by the server; neither animation adds time.
  function fadeToArena(){
   if(!layer)return;
   cancelAnimationFrame(raf);raf=0;
   const frame=layer;layer=null;active=null;departing=frame;
   const cleanup=()=>{if(departing===frame)departing=null;frame.remove()};
   frame.addEventListener('animationend',cleanup,{once:true});
-  frame.classList.add('az-arrival-destination');
+  frame.classList.add('az-arrival-destination');pulseCourtyard();
   setTimeout(cleanup,540);
  }
  function cover(ctx,img,x,y,w,h){
@@ -164,7 +185,7 @@
  }
  function update(room){
   const remaining=Number(room?.travelMs??room?.boardingMs)||0;
-  if(media.matches||room?.phase!=='playing'){if(active||departing)clear();return}
+  if(media.matches||room?.phase!=='playing'){if(active||departing||arrivalCue)clear();return}
   if(remaining<=0){if(layer){if(Number(room.countdownMs)>0)fadeToArena();else clear()}return}
   const signature=String(room.code||'')+':'+String(room.match??'');
   if(signature===active)return;
