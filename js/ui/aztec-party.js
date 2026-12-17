@@ -26,7 +26,7 @@
  countdownMessage.innerHTML='<span class="az-visually-hidden">Match starts in</span><strong>5</strong>';
  modal.append(countdownMessage);
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
- const COUNTDOWN_MS=5000,TRAVEL_MS=3000,REVEAL_MS=1250,STRIKE_WINDUP_MS=350,BOLT_MS=1500;
+ const COUNTDOWN_MS=5000,STRIKE_WINDUP_MS=350,BOLT_MS=1500;
  let timedSnapshot=null,snapshotAt=0,clockTicker=0,lastCountdownDigit='',prepClock=null,impact=null,impactTimer=0,seenCue='';
  let expiryProbe='',correction=null;
  let winCueTimer=0,seenWinCue='',focusedResultKey='',finishHold='',finishHoldTimer=0;
@@ -124,7 +124,7 @@
  function updatePrepClock(){
   if(!isPlaying(room?.phase)||!(Number(room.boardingMs)>0)){prepClock=null;return}
   const key=room.code+':'+room.match;
-  const boarding=Math.min(TRAVEL_MS+REVEAL_MS+COUNTDOWN_MS,Number(room.boardingMs));
+  const boarding=Math.min(10000,Number(room.boardingMs));
   // Anchor the display once to the match's remaining prep time, not each poll.
   if(prepClock?.key!==key){
    prepClock={key,end:snapshotAt+boarding,started:false};
