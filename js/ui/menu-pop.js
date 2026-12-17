@@ -7,6 +7,7 @@
  let standaloneCue=0;
  document.addEventListener('san-aztec-specific-cue',()=>{standaloneCue++});
  function jiggle(control){
+  if(control.matches('#leaderboard > summary'))return;
   for(const part of [...control.childNodes]){
    if(part.nodeType!==Node.TEXT_NODE||!part.data.trim())continue;
    const [,space,content,end]=part.data.match(/^(\s*)(.*?)(\s*)$/s);

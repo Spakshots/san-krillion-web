@@ -255,10 +255,15 @@ function dec15Question(id){
  if(q)dec15Questions.set(id,q);
  return q;
 }
-const depthIds=day=>day==='2026-12-16'&&typeof SAN_DEC16_ROUTE!=='undefined'?SAN_DEC16_ROUTE:SAN_DAILY_DEPTH_DATES[day];
+const depthIds=day=>{
+ if(day==='2026-12-16'&&typeof SAN_DEC16_ROUTE!=='undefined')return SAN_DEC16_ROUTE;
+ const ids=SAN_DAILY_DEPTH_DATES[day];
+ return day==='2026-12-17'&&ids?ids.map(id=>id==='daily-depth-faculty-1'?'verified-history-faculty':id):ids;
+};
 const dec16Scored=new Map();
 function checkedDepthQuestion(r,id){
  if(r.mode==='practice'||r.rarityEdition!==SAN_DAILY_DEPTH_EDITION)return undefined;
+ if(id==='verified-history-faculty')return {...dec15Question('dec15-any-sdsu-professor'),id,q:'Name an SDSU professor or lecturer, past or present.',note:'Current or former SDSU faculty count. Verified former instructors are worth more.'};
  if(r.day===DEC15_QUESTION_FIX){const q=dec15Question(id);if(q)return q;}
  const q=VERIFIED_DAILY_BANK.get(id)||scoredQuestion(WEEK_BANK.find(q=>q.id===id),{...r,rarityEdition:5});
  if(r.day!=='2026-12-16'||!q||typeof SAN_DEC16_BALANCE==='undefined')return q;
