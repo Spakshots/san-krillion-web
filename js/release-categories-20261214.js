@@ -259,7 +259,7 @@ const depthIds=day=>{
  if(day==='2026-12-16'&&typeof SAN_DEC16_ROUTE!=='undefined')return SAN_DEC16_ROUTE;
  const ids=SAN_DAILY_DEPTH_DATES[day];
  const faculty=day==='2026-12-17'&&ids?ids.map(id=>id==='daily-depth-faculty-1'?'verified-history-faculty':id):ids;
- return SAN_DECEMBER_ACCESSIBLE.route(faculty,day);
+ return SAN_JANUARY_ACCESSIBLE.route(SAN_DECEMBER_ACCESSIBLE.route(faculty,day),day);
 };
 const dec16Scored=new Map();
 function checkedDepthQuestion(r,id){
@@ -541,7 +541,7 @@ function forQuestion(r,id){
  const base=SanCollegeDining.enrich(SAN_GREEK_ALIASES.enrich(checkedDepthQuestion(r,id)||scoredQuestion(bankFor(r).find(q=>q.id===id),r)));
  const club=r.day==='2026-12-16'&&id==='sprint-club-association'?WEEK_BANK.find(v=>v.id==='week-student-clubs'):null;
  const enriched=SanVerifiedCampus.enrich(base,r,club);
- const q=r.mode==='practice'?enriched:SAN_DECEMBER_ACCESSIBLE.word(enriched,r.day);
+ const q=r.mode==='practice'?enriched:SAN_JANUARY_ACCESSIBLE.enrich(SAN_DECEMBER_ACCESSIBLE.word(enriched,r.day),r.day);
  if(!q||r.mode==='practice'||r.day!=='2026-12-14'||id!=='campus2')return q;
  return {...q,a:[...q.a,...DEC14_PAVILION_ANSWERS]};
 }
