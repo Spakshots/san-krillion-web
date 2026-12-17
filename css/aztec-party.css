@@ -1,22 +1,30 @@
-.az-launch{display:flex;align-items:center;justify-content:center;gap:.52rem;min-height:43px;width:100%;margin:.6rem 0 .25rem;padding:.45rem .6rem;background:#56192a;color:#fff6eb;border:1px solid #fbc8be;border-radius:5px;box-shadow:0 3px 0 #291023;font:700 clamp(14px,2vw,19px)/1 "Mesa Pixel",monospace}
+.az-launch{text-decoration:none;display:flex;align-items:center;justify-content:center;gap:.52rem;min-height:43px;width:100%;margin:.6rem 0 .25rem;padding:.45rem .6rem;background:#56192a;color:#fff6eb;border:1px solid #fbc8be;border-radius:5px;box-shadow:0 3px 0 #291023;font:700 clamp(14px,2vw,19px)/1 "Mesa Pixel",monospace}
 .az-launch:hover{background:#761d35}.az-launch svg{inline-size:23px;block-size:20px}
 @media (orientation:landscape) and (max-height:500px){.az-launch{min-height:34px;margin:.35rem 0 .1rem}}
-#az-dialog{--az-accent:#ffb4a5;--az-card:#2b1a27;--az-panel:#3b202e;--az-white:#fff6ed;width:min(580px,calc(100% - 24px));max-height:calc(var(--az-visible-height,100dvh) - 24px);padding:0;border:1px solid #ffded2;border-radius:17px;color:var(--az-white);background:#251722;box-shadow:0 20px 100px #0d0815bd;overscroll-behavior:contain;font-family:"Plex Readout",monospace;font-size:14px;color-scheme:dark}
-#az-dialog::backdrop{background:#150a16b8;backdrop-filter:blur(4px)}
-#az-dialog [hidden]{display:none!important}
-.az-head{background:linear-gradient(145deg,#733043,#411c2c 65%);padding:1rem 3.6rem 1rem 1rem;position:relative;border-bottom:1px solid #815365}
-.az-head h2,.az-game h3,.az-winner h3{margin:0;font-family:"Mesa Pixel",monospace;line-height:1.07}.az-head h2{font-size:clamp(1.75rem,6vw,2.55rem);text-shadow:0 3px #551b2d}
+@font-face{font-family:"Mesa Pixel";src:url('../assets/fonts/PixelifySans.ttf') format('truetype');font-weight:400 700;font-style:normal;font-display:swap}
+@font-face{font-family:"Mesa Screen";src:url('../assets/fonts/Silkscreen.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Plex Readout";src:url('../assets/fonts/IBMPlexMono-Medium.ttf') format('truetype');font-weight:400 800;font-style:normal;font-display:swap}
+.az-page{--az-accent:#ffb4a5;--az-white:#fff6ed;margin:0;color:var(--az-white);background:#1d1318;font:400 14px/1.5 "Plex Readout",ui-monospace,monospace;color-scheme:dark}
+.az-page *{box-sizing:border-box}
+.az-page button,.az-page summary{cursor:pointer}.az-page button:disabled{cursor:default}
+.az-page [hidden]{display:none!important}
+.az-page .az-skip{position:absolute;top:0;left:0;z-index:200;color:#221020;background:#fff1df;padding:.65rem;transform:translateY(-100%)}
+.az-page .az-skip:focus{transform:none}
+.az-layout{display:grid;grid-template-columns:minmax(285px,clamp(300px,29vw,418px)) minmax(0,1fr);grid-template-areas:"rail courtyard";min-height:100dvh}
+.az-control-rail{grid-area:rail;position:sticky;top:0;align-self:start;min-height:100dvh;max-height:100dvh;overflow:auto;overscroll-behavior:contain;background:linear-gradient(153deg,#45272a,#271921 48%,#1e141b);border-inline-end:1px solid #a77961;box-shadow:8px 0 30px #190d1c64;z-index:2}
+.az-head{padding:max(1rem,env(safe-area-inset-top,0px)) 1.15rem .9rem;position:relative;border-bottom:1px solid #946b54;background:radial-gradient(ellipse at 100% 0,#7c463b77,transparent 70%),#392329}
+.az-head h1,.az-game h3,.az-winner h3{margin:0;font-family:"Mesa Pixel",monospace;line-height:1.07}.az-head h1{font-size:clamp(1.75rem,5vw,2.55rem);text-shadow:0 3px #2a1120}
 .az-kicker{margin:0 0 .28rem;font:400 .64rem/1.1 "Mesa Screen",monospace;letter-spacing:.07em;color:#ffdbcf}
-.az-close{position:absolute;top:.75rem;right:.75rem;padding:0;width:44px;height:44px;font-size:1.45rem}
-.az-body{padding:1rem;display:grid;gap:.85rem}.az-body section{min-width:0}.az-body p{margin:0;line-height:1.35}
+.az-back{display:inline-flex;align-items:center;gap:.3rem;color:#ffe1bd;font-weight:700;text-decoration:none;margin-bottom:.85rem}.az-back:hover{text-decoration:underline}.az-back span{display:inline-block;font-size:1.25rem;line-height:1}
+.az-body{padding:1rem 1.15rem max(1rem,env(safe-area-inset-bottom,0px));display:grid;gap:.85rem}.az-body section{min-width:0}.az-body p{margin:0;line-height:1.35}
 .az-entry,.az-lobby,.az-game,.az-winner{display:grid;gap:.8rem}.az-entry form{display:grid;gap:.65rem}
-.az-body label{display:grid;gap:.25rem;font-weight:650}.az-body input{width:100%;min-width:0;min-height:44px;padding:.5rem .65rem;background:#1b111b;border:1px solid #a37586;border-radius:7px;color:var(--az-white);font-size:16px}
+.az-body label{display:grid;gap:.25rem;font-weight:650}.az-body input{width:100%;min-width:0;min-height:44px;padding:.5rem .65rem;background:#1b111b;border:1px solid #a37586;border-radius:7px;color:var(--az-white);font:16px "Plex Readout",monospace}
 .az-toolbar,.az-invite-actions{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center}
 .az-joingroup,.az-guessform{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem}.az-join-label{align-self:end}
-.az-btn,.az-close{border:1px solid #b88292;border-radius:7px;background:#502a3b;color:var(--az-white);font:700 1.05rem/1.1 "Mesa Pixel",monospace;min-height:44px;padding:.48rem .66rem}
-.az-btn:hover,.az-close:hover{background:#673246}.az-btn:disabled{opacity:.6}
+.az-btn{border:1px solid #b88292;border-radius:7px;background:#502a3b;color:var(--az-white);font:700 1.05rem/1.1 "Mesa Pixel",monospace;min-height:44px;padding:.48rem .66rem}
+.az-btn:hover{background:#673246}.az-btn:disabled{opacity:.6}
 .az-btn--bright{background:#fff1e8;border-color:#fff1e8;color:#65172b;box-shadow:0 2px 0 #b72c47}.az-btn--bright:hover{background:#ffd9ce}
-#az-dialog :focus-visible{outline:2px solid #ffe5a5;outline-offset:3px}
+.az-page :focus-visible{outline:2px solid #ffe5a5;outline-offset:3px}
 .az-hint{color:#e8bcc7;font-size:.81rem}.az-rules{border-top:1px solid #855366;padding-top:.55rem}.az-rules summary,.az-settings summary{cursor:pointer;padding:.34rem 0;color:#ffe3d4}.az-rules ul{margin:.2rem 0 .1rem;padding-left:1.3rem;line-height:1.5}
 .az-ticket{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:.65rem;background:#452536;border:1px dashed #a8788b;border-radius:9px}
 .az-ticket strong{display:block;font:400 clamp(1.24rem,5vw,1.66rem)/1.1 "Mesa Screen",monospace;letter-spacing:.12em;overflow-wrap:anywhere}
@@ -24,17 +32,60 @@
 .az-players li.az-active{border-color:#ffc4a1;background:#543039}.az-players li.az-out .az-name{opacity:.72;text-decoration:line-through}.az-name{overflow-wrap:anywhere;color:#fff7ec;font-weight:700}
 .az-meta,.az-points{font-size:.76rem;color:#f4bdc7}.az-health{color:#ffb3a3;letter-spacing:.06em;white-space:nowrap}.az-points{text-align:right}
 .az-settings{border:1px solid #775062;border-radius:8px;padding:.35rem .6rem}.az-settings form{padding-bottom:.45rem}.az-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;margin:.25rem 0 .7rem}.az-options label{font-size:.76rem}.az-settings p,.az-settings button{margin-top:.38rem}
-.az-stage{position:relative;overflow:hidden;border:1px solid #ac6e80;border-radius:11px;background:radial-gradient(ellipse at 70% 0,#914959 0,transparent 55%),linear-gradient(#572a45,#321c32);padding:.8rem .75rem 0}
-.az-stage::after{content:"";display:block;height:8px;background:repeating-linear-gradient(90deg,#a96a68 0 13px,#bd876f 13px 16px);margin:0 -.75rem}
-.az-stage h3{font-size:clamp(1.25rem,4vw,1.65rem);min-height:1.4em}.az-stage .az-turn{min-height:1.24em;margin:.36rem 0;color:#ffe0d3;font-size:.81rem;font-weight:700}
-.az-trolley{display:block;width:clamp(96px,25%,136px);height:auto;margin:.4rem auto 0;filter:drop-shadow(0 3px 2px #180f1b80)}
-.az-trolley.is-warm{animation:az-engine 1.1s ease-in-out infinite}.az-trolley.is-hot{filter:drop-shadow(0 0 6px #ffac76);animation:az-engine .38s ease-in-out infinite}
-@keyframes az-engine{50%{transform:translateX(2px) scale(1.025);rotate:-1deg}}
+.az-stage{min-width:0;border:1px solid #ad777a;border-radius:11px;background:radial-gradient(ellipse at 70% 0,#704239 0,transparent 75%),#352029;padding:.75rem}
+.az-stage h3{font-size:clamp(1.25rem,4vw,1.65rem);min-height:1.4em}.az-stage .az-turn{min-height:1.24em;margin:.36rem 0 0;color:#ffe0d3;font-size:.81rem;font-weight:700}
 .az-answer-label{font-size:.83rem}.az-answers-title{font:700 1.04rem/1 "Mesa Pixel",monospace;margin:0 0 .26rem}
 .az-answers{display:flex;flex-wrap:wrap;gap:.3rem;margin:0;padding:0;list-style:none;max-height:92px;overflow:auto}.az-answers li{padding:.23rem .38rem;background:#4d2c3a;border:1px solid #825a68;border-radius:5px;font-size:.73rem;overflow-wrap:anywhere;max-width:100%}
 .az-winner h3{font-size:1.55rem;color:#ffd7a0}.az-status{color:#ffdba8;overflow-wrap:anywhere;font-size:.84rem}.az-status:empty{display:none}
 @media(max-width:420px){.az-body{padding:.72rem}.az-head{padding-left:.72rem}.az-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){.az-trolley{animation:none!important}}
-.az-trolley svg{display:block;width:100%;height:auto}
 .az-event{color:#ffdba8;font-size:.8rem}.az-event:empty{display:none}
 .az-heart-progress{grid-column:1/-1;width:100%;height:5px;accent-color:#ffab9a}
+/* Reserve room for the second action on short laptop viewports, without moving the hero. */
+@media (min-width:721px) and (min-height:501px) and (max-height:760px){
+ .home-view .title-screen:has(.az-launch){gap:clamp(145px,calc(42svh - 48px),290px)}
+}
+
+/* The scene is the entire right side. All actions live in the left rail. */
+.az-courtyard{grid-area:courtyard;position:relative;isolation:isolate;display:grid;align-items:center;justify-items:center;overflow:hidden;min-width:0;min-height:100dvh;background:#41242f url('../assets/aztec/courtyard.svg') center / cover no-repeat}
+.az-courtyard::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#2e172867,transparent 33%,transparent 73%,#220e1d7a),radial-gradient(ellipse at 50% 61%,#faaf5130,transparent 55%)}
+.az-arena-mark{position:absolute;top:max(4vh,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:1;display:grid;justify-items:center;width:100%;text-align:center;color:#fff1cc;text-shadow:2px 3px #3b1620,0 0 20px #301320b9;pointer-events:none}
+.az-arena-mark span{font:400 clamp(.65rem,1.6vw,1rem) "Mesa Screen",monospace;letter-spacing:.17em}
+.az-arena-mark strong{font:700 clamp(2.6rem,6.2vw,5.7rem)/.86 "Mesa Pixel",monospace;letter-spacing:-.055em;margin:.2em 0 .24em}
+.az-arena-mark small{font:400 clamp(.46rem,.9vw,.75rem) "Mesa Screen",monospace;letter-spacing:.23em}
+.az-pit{width:min(91%,1000px);height:clamp(320px,64dvh,760px);position:relative;isolation:isolate;max-width:100%;margin-top:clamp(90px,15dvh,166px);margin-bottom:3vh}
+.az-ring{position:absolute;inset:23% 4% 12%;border:1px dashed #ffd18a55;border-radius:50%;box-shadow:0 0 28px #ffb04425,inset 0 0 30px #ffca5d19;transform:rotate(-.3deg);pointer-events:none}
+.az-guardian{position:absolute;left:50%;top:12%;width:clamp(132px,29%,290px);height:75%;transform:translateX(-50%);z-index:43;display:grid;place-items:center;pointer-events:none}
+.az-guardian::before{content:"";position:absolute;z-index:-1;width:116%;aspect-ratio:1;border-radius:50%;background:radial-gradient(#ffd45f64,transparent 69%);animation:az-halo 3.5s ease-in-out infinite}
+.az-guardian img{display:block;width:auto;height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 9px 12px #210d1a9e)}
+.az-seats{list-style:none;position:absolute;inset:0;padding:0;margin:0}
+.az-seat{position:absolute;left:var(--az-x);top:var(--az-y);transform:translate(-50%,-50%);display:grid;justify-items:center;align-items:end;gap:0;isolation:isolate;width:min(16%,115px);margin:0;min-width:0;color:#ffe6b8;text-shadow:1px 2px #3b1320;font-weight:850;text-align:center;pointer-events:none}
+.az-seat.is-active{z-index:100!important}
+.az-seat.is-out{opacity:.5;filter:saturate(.45)}
+.az-rider{display:block;width:clamp(30px,65%,77px);height:auto;filter:drop-shadow(0 5px 8px #23131bcb);animation:az-rider-sway 3.1s var(--az-drift) ease-in-out infinite}
+.az-seat.is-active .az-rider{filter:drop-shadow(0 0 5px #fff091) drop-shadow(0 0 13px #ed7b36)}
+.az-seat-name,.az-seat-hearts{display:block;position:relative;z-index:1;max-width:100%;border-radius:5px;background:#2d1a26de;padding:0 .3rem;line-height:1.25}
+.az-seat-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(.62rem,1.05vw,.9rem)}
+.az-seat.is-you .az-seat-name{color:#fff4a9}
+.az-seat-hearts{font-size:clamp(.53rem,1vw,.77rem);color:#ffc3a5;overflow-wrap:anywhere;line-height:1.05;padding-top:.09rem}
+.az-fuse-spark{display:none;position:absolute;top:9%;width:12px;height:12px;border-radius:50%;background:#ffdb88;box-shadow:0 0 8px #fff0b0,0 0 20px #e66c3e;animation:az-fuse 1.6s ease-in-out infinite}
+.az-seat.is-active .az-fuse-spark{display:block}
+.az-layout[data-fuse=warm] .az-fuse-spark{animation-duration:.84s;background:#ffbd67}
+.az-layout[data-fuse=urgent] .az-fuse-spark{animation-duration:.53s;background:#ffd6a8;box-shadow:0 0 10px #ffbf83,0 0 24px #ff583f}
+.az-layout[data-fuse=urgent] .az-guardian::before{animation-duration:.53s}
+@keyframes az-halo{50%{opacity:.54;scale:.9}}
+@keyframes az-rider-sway{50%{transform:translateY(-3px)}}
+@keyframes az-fuse{50%{scale:1.22;opacity:.69;transform:translateY(-5px)}}
+@media(max-width:720px){
+ .az-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"courtyard" "rail"}
+ .az-courtyard{min-height:0;min-block-size:clamp(300px,46svh,450px)}
+ .az-control-rail{min-height:0;max-height:none;position:static;overflow:visible;border-inline-end:0;border-top:1px solid #a77961}
+ .az-arena-mark{top:max(.95rem,env(safe-area-inset-top,0px))}
+ .az-arena-mark strong{font-size:clamp(2.15rem,9.1vw,3.35rem)}
+ .az-arena-mark span{font-size:.66rem}
+ .az-pit{height:clamp(182px,29svh,295px);margin-top:87px;margin-bottom:14px;width:95%}
+ .az-guardian{top:8%;height:80%;width:30%}
+}
+@media(max-width:380px){.az-seat-name{font-size:.57rem}.az-rider{width:65%}}
+@media(prefers-reduced-motion:reduce){.az-layout *, .az-layout *::before{animation:none!important}}
+.az-seat.is-winner{z-index:100!important}.az-seat.is-winner .az-rider{filter:drop-shadow(0 0 9px #ffd984)}
+.az-seat.is-winner .az-seat-name{color:#fff0a0}
