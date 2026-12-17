@@ -308,8 +308,9 @@ function chime(kind,points){
 }
 document.addEventListener('click',e=>{
  if(!e.isTrusted||!prefs.sound)return;
- const target=e.target.closest?.('button,summary,input[type="button"],input[type="submit"]');
+ const target=e.target.closest?.('button,summary,input[type="button"],input[type="submit"],a.btn,a.az-btn,a.az-launch,a.az-back,[role="button"]');
  if(!target||target.matches(':disabled,[aria-disabled="true"],#hear-trolley'))return;
+ if(target.matches('a')&&(e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey))return;
  // Unlock audio inside the gesture. Wait for the action to play its own sound.
  const before=uiCueSerial;
  MesaSfx.arm();
@@ -882,6 +883,7 @@ function showResults(){
   ${preview?'<p class="caption" id="dev-preview-replay-status" role="status">No scores saved or posted.</p>':''}
   <footer class="simple-actions">${r.mode==='practice'?`<button class="btn primary" data-go="${facultyReleaseEnabled()&&![SAN_FACULTY_PRACTICE_EDITION,SAN_CATEGORY_PRACTICE_EDITION].includes(r.edition)?'ranked-practice-next':'practice'}"${Number.isInteger(r.pack)?` data-day="${(r.pack+1)%PRACTICE_PACKS.length}"`:''}>Next practice</button>`:''}${preview?'<button class="btn primary" data-go="dev-preview-again">Play again</button>':'<button class="btn share-score-trigger" data-go="share" aria-haspopup="dialog">Share scorecard</button>'}<button class="btn ${r.mode==='practice'?'quiet':'primary quiet'}" data-go="home">Back to campus</button></footer>
  </article></div>`,'ride-results',z),r.mode==='archive'?'archive':'play');
+ globalThis.SanCardPop?.play($('.simple-ticket'),'ticket');
  SanShareCard.warm();
  const prepareStop=details=>{const row=r.rows[Number(details.dataset.stop)];mountAnswerExplorer(details,forQuestion(r,row?.id))};
  for(const details of main.querySelectorAll('.stop-entry'))details.addEventListener('toggle',()=>{if(details.open)prepareStop(details)});
@@ -1150,6 +1152,7 @@ async function share(){
  const card={label,score:M.score(r.rows),distance:M.distanceLabel(M.distance(r.rows)),points:r.rows.map(x=>x.points)};
  const opener=document.activeElement,gameUrl='https://sankrillion.com/';
  info('Share scorecard','<div class="score-share-preview" aria-busy="true"><p role="status" class="score-share-status">Making your image…</p></div><div class="score-share-actions" hidden><button type="button" class="btn primary" id="score-native-share" hidden>Share image</button><a class="btn" id="score-download">Save image</a></div>');
+ globalThis.SanCardPop?.play(dialog,'modal');
  const preview=$('.score-share-preview'),status=$('.score-share-status'),actions=$('.score-share-actions');
  let url;
  dialog.addEventListener('close',()=>{

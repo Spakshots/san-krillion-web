@@ -123,6 +123,12 @@
  const positive={
   peel:[[246.94,0,.071,.235,'sine',392],[440,.071,.054,.226,'sine',523],[659.25,.12,.043,.166]],
   dock:[[220,0,.073,.20],[293.66,.055,.063,.23],[369.99,.10,.049,.23]],
+  join:[[392,0,.095,.15,'triangle'],[523.25,.064,.092,.206],[783.99,.112,.056,.18]],
+  'join-brake':[[330,0,.055,.19,'triangle',99],[880,.013,.026,.145,'triangle',168]],
+  ready:[[349.23,0,.07,.16],[523.25,.062,.066,.17]],
+  urgent:[[294,0,.066,.082,'triangle',227],[350,.012,.018,.07]],
+  deny:[[232,0,.063,.096,'triangle',171],[154,.041,.031,.115]],
+  timeout:[[145,0,.09,.21,'triangle',70],[103,.032,.04,.19]],
   pass:[[493.88,0,.085,.095],[659.25,.045,.069,.135]],
   knockout:[[229,.0,.056,.08,'triangle',169],[134,.027,.038,.104,'sine',97]],
   bonus:[[392,0,.1,.15],[523.25,.065,.09,.20],[783.99,.129,.095,.265]],
@@ -140,5 +146,15 @@
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTrackSources()});
  window.addEventListener('storage',event=>{if(event.key===preferenceKey&&!soundEnabled())stopTravel()});
- window.SanAztecAudio=Object.freeze({travel,stopTravel,countdown,play,getContext:()=>audio});
+ function armBrake(){
+  if(soundEnabled()&&typeof MesaSfx!=='undefined')MesaSfx.arm();
+ }
+ function brake(key){
+  if(!soundEnabled()||document.hidden)return;
+  if(typeof MesaSfx!=='undefined'){
+   if(!remember(played,'join-brake:'+key))return;
+   MesaSfx.play('brake');mark('join-brake');
+  }else play('join-brake',key);
+ }
+ window.SanAztecAudio=Object.freeze({travel,stopTravel,countdown,play,armBrake,brake,getContext:()=>audio});
 })();

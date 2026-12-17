@@ -167,6 +167,7 @@
   if(isPlaying(room.phase)&&room.turnIsYou&&Number(room.turnSpanMs)>0){
    const left=Math.max(0,Number(room.turnMs)-elapsed);
    const n=String(Math.ceil(left/1000));
+   if(canCueLowFuse(left))globalThis.SanAztecAudio?.play('urgent',room.code+':'+room.match+':'+room.turnKey);
    const c=q('#az-turn-clock');if(c.textContent!==n)c.textContent=n;
    const ratio=Math.min(1,left/Number(room.turnSpanMs));
    q('#az-clock-ring').style.strokeDashoffset=String(100*(1-ratio));
@@ -177,6 +178,7 @@
    q('#az-clock-bar').style.transform='scaleX(0)';
   }
  }
+ function canCueLowFuse(left){return left>0&&left<=2600&&canAnswer()}
  function seatFor(name){return [...arena.querySelectorAll('.az-seat')].find(el=>el.dataset.rider===name)}
  let lastFuseTurn=null,handoffEffect=null;
  const seatAngle=(index,count)=>(index+.5)*2*Math.PI/Math.max(2,count)+Math.PI/2;
@@ -259,7 +261,8 @@
   const key=room.code+':'+room.match+':'+(ev.eventKey??room.turnKey);
   if(seenCue===key)return false;
   seenCue=key;
-  if(!isPlaying(phase)||motion.matches||!modal.open)return false;
+  if(!isPlaying(phase)||!modal.open)return false;
+  if(motion.matches){globalThis.SanAztecAudio?.play('timeout',key);return false}
   clearTimeout(impactTimer);impact={name:ev.name};
   impactTimer=setTimeout(()=>{
    impact=null;if(!modal.open)return;
@@ -294,8 +297,13 @@
   const inMatch=!!room&&isPlaying(room.phase),finished=!!room&&isFinished(room.phase);
   const boarding=inMatch&&Number(room?.boardingMs)>0;
   modal.classList.toggle('az-ride-open',inMatch||finished);
+  if(inMatch||finished)globalThis.SanCardPop?.stop(modal);
+  const preparing=prepClock;
   updatePrepClock();
   showPrep(performance.now());
+  if(inMatch&&!boarding&&(preparing?.key===room.code+':'+room.match||isFinished(phase))){
+   globalThis.SanAztecAudio?.play('ready',room.code+':'+room.match);
+  }
   q('.az-game').hidden=!inMatch||boarding;
   if(!inMatch||boarding){
    q('.az-turn-controls').hidden=true;q('#az-answer').disabled=true;
@@ -531,7 +539,11 @@
    const data=await req(action,extra);
    if(data.token&&data.room?.code){setSession({token:data.token,code:data.room.code});setAddress(session.code)}
    if(data.room)room=data.room;
-   if(!data.ok){status(message(data.error,'That didn’t go through. Please try again.'));return null}
+   if(!data.ok){
+    status(message(data.error,'That didn’t go through. Please try again.'));
+    if(action==='guess'&&['invalid_answer','duplicate_answer','That answer was not recognized. Try another.','That answer was already used on this prompt.'].includes(data.error))globalThis.SanAztecAudio?.play('deny',epoch);
+    return null;
+   }
    if(action==='leave'){
     setSession(null);setAddress(null);q('#az-code').value='';q('#az-answer').value='';draftTurn=null;
     if(returnRide){
@@ -547,11 +559,28 @@
   }
   finally{dispatching=false;render();schedule();resumeSync()}
  }
+ let joinAttempt=0;
  async function enter(action){
+  if(dispatching)return;
   const name=q('#az-nickname').value.trim(),code=cleanCode(q('#az-code').value);
   if(!name){q('#az-nickname').focus();status('Enter a nickname first.');return}
-  if(action==='join'&&!validCode(code)){q('#az-code').focus();status('Enter the invite code your friend sent you.');return}
-  put(localStorage,nameKey,name);await act(action,{name,...(action==='join'?{code}:{})});
+  const joining=action==='join';
+  const attempt=joining?++joinAttempt:0;
+  if(joining)globalThis.SanAztecAudio?.armBrake();
+  if(joining&&!validCode(code)){
+   q('#az-code').focus();status('Enter the invite code your friend sent you.');
+   globalThis.SanAztecAudio?.brake(attempt);return;
+  }
+  put(localStorage,nameKey,name);
+  const result=await act(action,{name,...(joining?{code}:{})});
+  if(!joining||!modal.open||attempt!==joinAttempt)return;
+  if(!result?.room){globalThis.SanAztecAudio?.brake(attempt);return}
+  if(room?.phase==='lobby'){
+   globalThis.SanCardPop?.play(q('.az-ticket'),'join');
+   globalThis.SanCardPop?.play(q('.az-players'),'ticket',55);
+   const codeReadout=q('#az-room-code');codeReadout.tabIndex=-1;codeReadout.focus({preventScroll:true});
+   globalThis.SanAztecAudio?.play('join',attempt);
+  }
  }
  q('#az-entry-form').addEventListener('submit',e=>{e.preventDefault();enter('join')});
  q('#az-create').addEventListener('click',()=>enter('create'));
@@ -605,6 +634,7 @@
   if(!motion.matches)void globalThis.SanAztecGuardian?.prepare(q('.az-guardian'));
   clearInterval(clockTicker);clockTicker=setInterval(tickClock,85);
   render();
+  if(!session||room?.phase==='lobby')globalThis.SanCardPop?.play(modal,'modal');
   if(session){status('Connecting to your party…');requireSync();schedule()}
   else if(matchMedia('(any-pointer: coarse)').matches)q('#az-title').focus({preventScroll:true});
   else if(validCode(invite))q('#az-code').focus({preventScroll:true});
@@ -635,6 +665,7 @@
  modal.addEventListener('pointercancel',()=>{backdropPointer=false});
  modal.addEventListener('click',e=>{const close=backdropPointer&&isBackdrop(e);backdropPointer=false;if(close)goHome(e)});
  modal.addEventListener('close',()=>{
+  globalThis.SanCardPop?.stop(modal);
   clearTimeout(copyFeedbackTimer);q('#az-copy-feedback').textContent='';
   clearTimeout(winCueTimer);clearTimeout(finishHoldTimer);finishHold='';globalThis.SanAztecAudio?.stopTravel();
   modal.classList.remove('az-keyboard-open');modal.style.removeProperty('--az-keyboard-top');modal.style.removeProperty('--az-keyboard-height');
