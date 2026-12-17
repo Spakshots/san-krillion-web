@@ -395,3 +395,7 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
  .az-modal:not(.az-ride-open) .az-lobby .az-hint{font-size:.75rem;line-height:1.2}
  .az-modal:not(.az-ride-open) .az-body:has(.az-lobby:not([hidden])){grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 }
+
+.az-modal.az-popup-closing > *{pointer-events:none}
+.az-modal.az-popup-closing::backdrop{animation:az-popup-backdrop-out 155ms cubic-bezier(.22,.65,.38,1) forwards}
+@keyframes az-popup-backdrop-out{to{background:transparent;backdrop-filter:blur(0)}}

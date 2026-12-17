@@ -711,7 +711,34 @@
   if(session&&(isPlaying(room?.phase)||isFinished(room?.phase))){void act('leave');return}
   dismissParty();
  }
- let backdropPointer=false;
+ let backdropPointer=false,closingPopup=false;
+ function closePopup(event){
+  event.preventDefault();
+  if(!modal.open||closingPopup)return;
+  if(event.isTrusted){
+   try{
+    const prefs=JSON.parse(stored(localStorage,'mesa-rare-v2')||'null')?.prefs;
+    if(prefs?.sound!==false&&prefs?.soundMode!=='off'&&typeof MesaSfx!=='undefined'){
+     MesaSfx.arm();
+     MesaSfx.play('menu-dismiss');
+    }
+   }catch{}
+  }
+  if(motion.matches||document.hidden||!modal.animate){goHome(event);return}
+  closingPopup=true;
+  globalThis.SanCardPop?.stop(modal);
+  modal.classList.add('az-popup-closing');
+  const exit=modal.animate([
+   {opacity:1,scale:1,translate:'0 0'},
+   {opacity:0,scale:.97,translate:'0 5px'}
+  ],{duration:155,easing:'cubic-bezier(.22,.65,.38,1)',fill:'forwards'});
+  function finish(){
+   if(modal.open)goHome(event);
+   modal.classList.remove('az-popup-closing');
+   exit.cancel();closingPopup=false;
+  }
+  exit.finished.then(finish,finish);
+ }
  function isBackdrop(event){
   if(event.target!==modal||modal.classList.contains('az-ride-open'))return false;
   const r=modal.getBoundingClientRect();
@@ -719,7 +746,7 @@
  }
  modal.addEventListener('pointerdown',e=>{backdropPointer=e.isPrimary&&e.button===0&&isBackdrop(e)});
  modal.addEventListener('pointercancel',()=>{backdropPointer=false});
- modal.addEventListener('click',e=>{const close=backdropPointer&&isBackdrop(e);backdropPointer=false;if(close)goHome(e)});
+ modal.addEventListener('click',e=>{const close=backdropPointer&&isBackdrop(e);backdropPointer=false;if(close)closePopup(e)});
  modal.addEventListener('close',()=>{
   globalThis.SanCardPop?.stop(modal);
   clearTimeout(copyFeedbackTimer);q('#az-copy-feedback').textContent='';
@@ -768,7 +795,8 @@
   if(history.open){
    e.preventDefault();history.open=false;
    history.querySelector('summary').focus({preventScroll:true});
-  }else goHome(e);
+  }else if(!modal.classList.contains('az-ride-open'))closePopup(e);
+  else goHome(e);
  });
  q('.az-back').addEventListener('click',goHome);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)requireSync()});
