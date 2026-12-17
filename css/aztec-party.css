@@ -148,6 +148,7 @@
 .az-modal{box-sizing:border-box;padding:0;border:1px solid #a77961;border-radius:14px;background:#271921;color:var(--az-white);width:min(94vw,440px);max-width:none;max-height:min(87dvh,775px);overflow:auto;box-shadow:0 24px 90px #150d19a6;font:400 14px/1.5 "Plex Readout",ui-monospace,monospace;text-align:left;letter-spacing:normal}
 .az-modal:not(.az-ride-open){position:fixed;inset:0;margin:auto;height:fit-content;overscroll-behavior:contain}
 .az-modal:not(.az-ride-open) .az-back{display:none}
+.az-modal:not(.az-ride-open) .az-body input:focus-visible{outline-color:#e4d8df}
 .az-modal:not([open]){display:none!important}
 .az-modal::backdrop{background:#150d20a3;backdrop-filter:blur(2px)}
 .az-modal:not(.az-ride-open) .az-layout{display:block;min-height:0}
