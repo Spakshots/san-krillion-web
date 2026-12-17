@@ -33,7 +33,7 @@
  const put=(storage,k,value)=>{try{value==null?storage.removeItem(k):storage.setItem(k,value)}catch{}};
  let session=null,room=null,dispatching=false,polling=false,pollId=null,epoch=0,phase='',lastSpeaker='',lastPrompt='',pageWasOpen=false,headingHome=false;
  let syncing=false,pendingSync=false,draftTurn=null,activePoll=null;
- try{const saved=JSON.parse(stored(sessionStorage,key)||'null');if(saved?.token&&saved?.code)session=saved}catch{}
+ try{const saved=JSON.parse(stored(sessionStorage,key)||'null');if(saved?.token&&saved?.code&&!saved.pending)session=saved;else if(saved?.pending)put(sessionStorage,key,null)}catch{}
  const panel=$('#az-controls');
  panel.innerHTML=`<header class="az-head"><a class="az-back" href="./" aria-label="San Krillion home"><img src="./assets/art/mark.svg" alt="" width="37" height="37"></a><p class="az-kicker">FRIENDS ONLY</p><h1 id="az-title" tabindex="-1">Aztec Mode</h1></header>
  <div class="az-body">
@@ -48,16 +48,10 @@
  </form>
  <details class="az-rules"><summary>How to play</summary><ul><li>Enter an answer on your turn to pass the fuse. The shared fuse keeps burning.</li><li>Valid answers can only be used once per prompt. Rare answers earn progress toward another heart.</li><li>If the fuse runs out on your turn, you lose a heart. Last rider with a heart wins.</li></ul></details>
  </section>
- <section class="az-pending" hidden aria-label="Join request">
- <p class="az-kicker">REQUEST SENT</p><h2>Waiting for the host</h2>
- <p>Your host needs to approve your request before you can join.</p>
- <button class="az-btn" id="az-cancel-request" type="button">Cancel request</button>
- </section>
  <section class="az-lobby" hidden aria-label="Private room">
  <div class="az-ticket"><div><p class="az-kicker">Room code</p><strong id="az-room-code"></strong></div>
- <div class="az-invite-actions"><button class="az-btn" id="az-copy" type="button">Copy code</button><button class="az-btn" id="az-share" type="button">Share invite</button></div></div>
+ <div class="az-invite-actions"><button class="az-btn" id="az-copy" type="button">Copy code</button><button class="az-btn" id="az-share" type="button">Share invite</button><span id="az-copy-feedback" class="az-copy-feedback" role="status"></span></div></div>
  <p id="az-lobby-hint" class="az-hint"></p>
- <section class="az-requests" hidden aria-labelledby="az-requests-label"><h3 id="az-requests-label" tabindex="-1">Join requests</h3><ul id="az-requests-list" aria-live="polite"></ul></section>
  <details class="az-settings"><summary>Room settings</summary><p id="az-settings-summary" class="az-hint"></p><form id="az-settings-form" hidden><div class="az-options"></div><button class="az-btn" type="submit">Save rules</button></form></details>
  <div class="az-toolbar"><button id="az-start" class="az-btn az-btn--bright" type="button">Dispatch Trolley</button></div>
  </section>
@@ -216,7 +210,6 @@
   if(headingHome)return;
   const newImpact=prepareImpact();
   q('.az-entry').hidden=Boolean(room||session);
-  q('.az-pending').hidden=!session?.pending||Boolean(room);
   q('.az-lobby').hidden=!room||room.phase!=='lobby';
   const inMatch=!!room&&isPlaying(room.phase),finished=!!room&&isFinished(room.phase);
   const boarding=inMatch&&Number(room?.boardingMs)>0;
@@ -257,7 +250,6 @@
   const settings=room.settings||{};
   if(p==='lobby'){
    q('#az-room-code').textContent=room.shortCode??room.code;
-   renderRequests(host?room.pendingJoins:[]);
    q('#az-start').hidden=!host;q('#az-start').disabled=dispatching||!room.canStart;
    const riders=room.players?.length??0;
    q('#az-lobby-hint').textContent=riders<2?'Share the code with a friend to get started.':host?'Start whenever you like.':'Waiting for the host to start.';
@@ -390,51 +382,6 @@
  function clearSpeech(){
   clearTimeout(speechTimer);speechTimer=0;queuedSpeech=null;localSpeech=null;
  }
- let requestSignature='';
- function renderRequests(items=[]){
-  const region=q('.az-requests'),list=q('#az-requests-list');
-  region.hidden=!items.length;
-  const signature=JSON.stringify(items);
-  if(signature===requestSignature)return;
-  requestSignature=signature;
-  const active=document.activeElement;
-  const hadFocus=list.contains(active);
-  const activeId=active?.dataset?.requestId;
-  const activeAction=active?.dataset?.review;
-  list.replaceChildren();
-  for(const item of items){
-   const li=document.createElement('li');
-   const name=document.createElement('span');name.textContent=item.name;li.append(name);
-   for(const [action,caption] of [['admit','Approve'],['deny','Decline']]){
-    const button=document.createElement('button');button.type='button';button.className='az-btn';
-    button.textContent=caption;button.dataset.requestId=item.requestId;button.dataset.review=action;
-    button.setAttribute('aria-label',caption+' '+item.name);li.append(button);
-   }
-   list.append(li);
-  }
-  if(hadFocus){
-   const buttons=Array.from(list.querySelectorAll('button'));
-   (buttons.find(b=>b.dataset.requestId===activeId&&b.dataset.review===activeAction)??buttons[0]??q('#az-start')).focus();
-  }
- }
- function clearPending(text){
-  q('#az-code').value=session?.code??'';setSession(null);setAddress(null);room=null;syncing=false;status(text);render();
-  q('#az-code').focus({preventScroll:true});
- }
- q('#az-requests-list').addEventListener('click',event=>{
-  const button=event.target.closest('button[data-review]');
-  if(button)void act(button.dataset.review,{requestId:button.dataset.requestId});
- });
- q('#az-cancel-request').addEventListener('click',async()=>{
-  if(!session?.pending||dispatching)return;
-  const button=q('#az-cancel-request');button.disabled=true;dispatching=true;epoch++;activePoll?.abort();
-  try{
-   const result=await req('withdraw');
-   if(result.ok)clearPending('Join request canceled.');
-   else status(message(result.error,'Couldn’t cancel. Try again in a moment.'));
-  }catch{status('Couldn’t cancel. Try again in a moment.')}
-  finally{dispatching=false;button.disabled=false;schedule()}
- });
  async function req(action,extra={},signal=AbortSignal.timeout(8000)) {
   const url=new URL(api),init={cache:'no-store',credentials:'omit',headers:{},signal};
   if(session) init.headers.Authorization='Bearer '+session.token;
@@ -469,12 +416,6 @@
   try{
    const data=await req(null,{},controller.signal);
    if(id!==epoch||dispatching||!session)return;
-   if(session.pending&&!data.room){
-    if([401,403,404,410].includes(data.http))clearPending(message(data.error,'Your request is no longer available.'));
-    else if(Date.now()>=session.until)clearPending('The host hasn’t approved this request. Check the code or try again.');
-    return;
-   }
-   if(data.room&&session.pending){setSession({token:session.token,code:data.room.code});setAddress(session.code);status('');}
    if(data.room){const turnChanged=isPlaying(room?.phase)&&room.turnKey!==data.room.turnKey;room=data.room;if(syncing||turnChanged||q('#az-status').textContent==='Connecting to your party…')status('');syncing=false;render()}
    else if([401,403,404,410].includes(data.http)){
     q('#az-code').value=session.code;setSession(null);room=null;syncing=false;status('This party is no longer available. You can join another or host a new one.');render();
@@ -488,9 +429,6 @@
   dispatching=true;epoch++;activePoll?.abort();render();status('');
   try{
    const data=await req(action,extra);
-   if(data.pending&&data.token&&data.code){
-    setSession({token:data.token,code:data.code,pending:true,until:Date.now()+120000});render();q('#az-cancel-request').focus({preventScroll:true});
-   }
    if(data.token&&data.room?.code){setSession({token:data.token,code:data.room.code});setAddress(session.code)}
    if(data.room)room=data.room;
    if(!data.ok){status(message(data.error,'That didn’t go through. Please try again.'));return null}
@@ -541,11 +479,23 @@
   if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return}
   const temp=document.createElement('textarea');temp.value=text;temp.readOnly=true;temp.style.position='absolute';temp.style.opacity='0';panel.append(temp);temp.select();const ok=document.execCommand('copy');temp.remove();if(!ok)throw Error('copy');
  }
- q('#az-copy').addEventListener('click',async()=>{try{await copy(room.shortCode??room.code);status('Room code copied.')}catch{status('Room code: '+(room.shortCode??room.code))}});
+ let copyFeedbackTimer=0;
+ function copyFeedback(text){
+  clearTimeout(copyFeedbackTimer);
+  const badge=q('#az-copy-feedback');
+  badge.textContent=text;
+  copyFeedbackTimer=setTimeout(()=>{badge.textContent=''},1800);
+ }
+ q('#az-copy').addEventListener('click',async()=>{
+  const code=room?.shortCode??room?.code;
+  if(!code)return;
+  try{await copy(code);if(modal.open&&room?.phase==='lobby')copyFeedback('Code copied')}
+  catch{if(modal.open&&room?.phase==='lobby')copyFeedback('Room code: '+code)}
+ });
  q('#az-share').addEventListener('click',async()=>{
   const url=roomUrl(room.code).href;
-  try{if(navigator.share){await navigator.share({title:'San Krillion · Aztec Mode',text:'Join my private San Krillion party.',url});return}await copy(url);status('Invite link copied.')}
-  catch(e){if(e.name!=='AbortError')status('Send your friend this room code: '+(room.shortCode??room.code))}
+  try{if(navigator.share){await navigator.share({title:'San Krillion · Aztec Mode',text:'Join my private San Krillion party.',url});return}await copy(url);if(modal.open&&room?.phase==='lobby')copyFeedback('Invite link copied')}
+  catch(e){if(e.name!=='AbortError'&&modal.open&&room?.phase==='lobby')copyFeedback('Room code: '+(room.shortCode??room.code))}
  });
  function showParty(){
   if(modal.open)return;
@@ -581,6 +531,7 @@
  modal.addEventListener('pointercancel',()=>{backdropPointer=false});
  modal.addEventListener('click',e=>{const close=backdropPointer&&isBackdrop(e);backdropPointer=false;if(close)goHome(e)});
  modal.addEventListener('close',()=>{
+  clearTimeout(copyFeedbackTimer);q('#az-copy-feedback').textContent='';
   backdropPointer=false;syncing=false;pendingSync=false;clearSpeech();clearHandoff();lastFuseTurn=null;
   clearTimeout(pollId);clearInterval(clockTicker);clearTimeout(impactTimer);impact=null;epoch++;activePoll?.abort();
   globalThis.SanAztecWin?.clear();

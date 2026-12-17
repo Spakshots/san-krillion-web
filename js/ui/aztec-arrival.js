@@ -1,7 +1,7 @@
 /* Synchronized arrival animation. The server owns boarding and the first fuse. */
 (() => {
  'use strict';
- const cutoff=3000;
+ const cutoff=3000,revealLead=175;
  const media=matchMedia('(prefers-reduced-motion: reduce)');
  let layer=null,active=null,raf=0,departing=null,arrivalCue=null;
  const art={Day:{plate:'world-day-clean.webp',sky:['#128ee0','#6fcfe2'],land:'#7e665e',grit:['#947a6f','#594e4b','#aa8a76','#68554f']},Sunset:{plate:'world-night-clean.webp',sky:['#693a7a','#f59a91'],land:'#65434b',grit:['#885c61','#4e3742','#ad7768','#76505a']},Night:{plate:'world-night-composed.webp',sky:['#0a1229','#24346a'],land:'#41293a',grit:['#614358','#301f31','#855b62','#4d3448']}};
@@ -66,16 +66,15 @@
   arrivalCue=cue;pit.append(cue);
   setTimeout(()=>{cue.remove();if(arrivalCue===cue)arrivalCue=null},780);
  }
- // The effect starts exactly when the final jungle frame begins to fade.
- // The countdown is still driven by the server; neither animation adds time.
+ // Begin the visual overlap while the coach is still leaving the jungle.
+ // The board countdown remains server-driven and is not started by this fade.
  function fadeToArena(){
   if(!layer)return;
-  cancelAnimationFrame(raf);raf=0;
-  const frame=layer;layer=null;active=null;departing=frame;
+  const frame=layer;layer=null;departing=frame;
   const cleanup=()=>{if(departing===frame)departing=null;frame.remove()};
   frame.addEventListener('animationend',cleanup,{once:true});
   frame.classList.add('az-arrival-destination');pulseCourtyard();
-  setTimeout(cleanup,540);
+  setTimeout(cleanup,420);
  }
  function cover(ctx,img,x,y,w,h){
   if(!ready(img))return;
@@ -119,7 +118,7 @@
   const ctx=canvas.getContext('2d',{alpha:false});
 
   function frame(now){
-   if(layer!==canvas)return;
+   if(layer!==canvas&&departing!==canvas)return;
    const t=now-started;
    const elapsed=reverse?cutoff*(1-clamp((t-250)/1850)):initialElapsed+t;
    const p=clamp(elapsed/cutoff);
@@ -160,10 +159,11 @@
    for(let x=-(cam%13);x<w;x+=13){ctx.fillStyle='#563648';ctx.fillRect(x,rail+1,6,10);ctx.fillStyle='#c39073';ctx.fillRect(x,rail+3,5,1)}
    ctx.fillStyle=phase==='Day'?'#ecb78c':'#dcb3a0';ctx.fillRect(0,rail+2,w,2);
    ctx.fillStyle='#644a62';ctx.fillRect(0,rail+8,w,2);
-   const coachX=p<.22?lerp(.5,.60,smooth(p/.22)):p<.62?lerp(.60,.69,(p-.22)/.4):lerp(.69,1.49,smooth((p-.62)/.30));
+   const coachX=p<.22?lerp(.5,.60,smooth(p/.22)):p<.62?lerp(.60,.69,(p-.22)/.4):p<.82?lerp(.69,.80,(p-.62)/.20):lerp(.80,1.13,((p-.82)/.18)**1.2);
    const coachWidth=140,coachHeight=coachWidth*65/142;
    canvas.dataset.coachX=(coachX*w).toFixed(2);
    if(ready(scenes.coach))ctx.drawImage(scenes.coach,Math.round(coachX*w-coachWidth*.5),Math.round(rail+5-coachHeight),coachWidth,coachHeight);
+   if(!reverse&&layer===canvas&&elapsed>=cutoff-revealLead)fadeToArena();
    if(reverse?t<2100:p<1)raf=requestAnimationFrame(frame);
   }
   frame(started);
