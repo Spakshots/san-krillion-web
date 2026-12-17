@@ -540,6 +540,12 @@ body:not(.home-view):not(.ride-view) #mesa-world{filter:saturate(.70) brightness
 .ride-results .simple-actions .btn.primary{color:#65172b;background:#fffafa;border-color:#fffafa;box-shadow:0 2px 0 #951932}
 .ride-results .simple-actions .btn.primary:hover{background:#fff0f1}
 .scene-under .arrival-replay span{color:#ff9aab;margin-right:2px}
+/* Keep one stationary underline under the note and animated label. */
+.scene-under .arrival-replay{position:relative;text-decoration:none}
+.scene-under .arrival-replay::after{
+ content:"";position:absolute;inset-inline:4px;bottom:3px;
+ border-bottom:1px solid currentColor;pointer-events:none;
+}
 @media(max-width:360px){.scorecard-brand{gap:8px}.scorecard-brand img{width:105px}.scene-under .arrival-replay{flex-basis:auto}}
 
 .home-view.platform-grab{cursor:grab}
