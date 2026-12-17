@@ -67,7 +67,7 @@
   arrivalCue=cue;pit.append(cue);
   setTimeout(()=>{cue.remove();if(arrivalCue===cue)arrivalCue=null},780);
  }
- // Peel back the real jungle canvas in stepped bands. The gold seam is
+ // Peel back the real jungle canvas in stepped bands. The multicolored inlay is
  // localized to the tessellated edge; the backdrop beneath is the live arena.
  // Countdown and first fuse stay server-driven.
  function fadeToArena(){
@@ -90,7 +90,7 @@
   edge.setAttribute('class','az-arrival-peel-edge');
   edge.setAttribute('viewBox','0 0 100 100');edge.setAttribute('preserveAspectRatio','none');
   edge.setAttribute('aria-hidden','true');edge.setAttribute('shape-rendering','crispEdges');
-  const stroke=['jade','gold'].map(color=>{
+  const stroke=['shadow','jade','turquoise','amber','gold'].map(color=>{
    const line=document.createElementNS(ns,'path');
    line.setAttribute('class','az-peel-'+color);line.setAttribute('vector-effect','non-scaling-stroke');
    edge.append(line);return line;
@@ -121,7 +121,7 @@
    for(const line of stroke)line.setAttribute('d',d);
    edge.style.opacity=String(smooth(p*10)*smooth((1-p)*6));
    for(const {bit,row,i,j} of grit){
-    bit.setAttribute('x',Math.max(0,xs[row]-1.1-i*.33-j*.8));
+    bit.setAttribute('x',Math.max(0,xs[row]-2.2-i*.36-j*.9));
     bit.setAttribute('y',heights[row]+2+(i*7+j*4)%9);
    }
    revealRaf=requestAnimationFrame(peel);
