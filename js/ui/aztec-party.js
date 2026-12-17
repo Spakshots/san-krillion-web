@@ -30,7 +30,7 @@
  const $=(selector,base=document)=>base.querySelector(selector);
  const stored=(storage,k)=>{try{return storage===localStorage?localStorage.getItem(k):sessionStorage.getItem(k)}catch{return null}};
  const put=(storage,k,value)=>{try{value==null?storage.removeItem(k):storage.setItem(k,value)}catch{}};
- let session=null,room=null,dispatching=false,polling=false,pollId=null,epoch=0,failures=0,phase='',lastSpeaker='',lastPrompt='',pageWasOpen=false;
+ let session=null,room=null,dispatching=false,polling=false,pollId=null,epoch=0,failures=0,phase='',lastSpeaker='',lastPrompt='',pageWasOpen=false,headingHome=false;
  try{const saved=JSON.parse(stored(sessionStorage,key)||'null');if(saved?.token&&saved?.code)session=saved}catch{}
  const panel=$('#az-controls');
  panel.innerHTML=`<header class="az-head"><a class="az-back" href="./" aria-label="San Krillion home"><img src="./assets/art/mark.svg" alt="" width="37" height="37"></a><p class="az-kicker">FRIENDS ONLY</p><h1 id="az-title" tabindex="-1">Aztec Mode</h1></header>
@@ -55,7 +55,7 @@
  </section>
  <section class="az-game" hidden aria-label="Party match">
  <div class="az-stage"><p class="az-kicker">CURRENT PROMPT</p><h3 id="az-prompt" tabindex="-1"></h3><p class="az-turn" aria-live="polite"></p></div>
- <div class="az-answer-dock"><form id="az-guess" class="answer-form"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="az-turn-clock">–</span></div><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="az-speech-note"><button class="btn primary" type="submit">GO</button></form><div class="timer" aria-hidden="true"><span id="az-clock-bar"></span></div>
+ <div class="az-answer-dock"><div class="az-turn-controls" hidden><form id="az-guess" class="answer-form"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="az-turn-clock">–</span></div><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="az-speech-note"><button class="btn primary" type="submit">GO</button></form><div class="timer" aria-hidden="true"><span id="az-clock-bar"></span></div></div>
  <p id="az-speech-note" class="az-visually-hidden">Your party can see your answer as you type.</p><p class="az-event" role="status"></p><details id="az-used-panel"><summary class="az-answers-title">Already used</summary><ul class="az-answers"></ul></details><div class="az-match-status"></div></div>
  </section>
  <section class="az-winner" hidden aria-label="Match result"><h3 id="az-winner-name"></h3><button id="az-rematch" class="az-btn az-btn--bright" type="button">Rematch</button></section>
@@ -112,7 +112,7 @@
     }
    }
   }else lastCountdownDigit='';
-  if(isPlaying(room.phase)&&Number(room.turnSpanMs)>0){
+  if(isPlaying(room.phase)&&room.turnIsYou&&Number(room.turnSpanMs)>0){
    const left=Math.max(0,Number(room.turnMs)-elapsed);
    const n=String(Math.ceil(left/1000));
    const c=q('#az-turn-clock');if(c.textContent!==n)c.textContent=n;
@@ -208,6 +208,7 @@
  }
  function render(){
   if(timedSnapshot!==room){timedSnapshot=room;snapshotAt=performance.now()}
+  if(headingHome)return;
   const newImpact=prepareImpact();
   q('.az-entry').hidden=Boolean(room||session);
   q('.az-lobby').hidden=!room||room.phase!=='lobby';
@@ -260,7 +261,10 @@
    const label=boarding?'Riders are on their way to the arena.':mine?'Your turn':turn?.name?turn.name+' has the fuse':'Waiting for the next turn';
    if(label!==lastSpeaker){q('.az-turn').textContent=label;lastSpeaker=label}
    const answer=q('#az-answer'),previous=!answer.disabled;
-   answer.disabled=!mine;answer.placeholder=mine?'Type an answer…':'Waiting for your turn…';q('#az-guess button').disabled=dispatching||!mine;
+   const hadFocus=q('.az-turn-controls').contains(document.activeElement);
+   q('.az-turn-controls').hidden=!mine;
+   answer.disabled=!mine;q('#az-guess button').disabled=dispatching||!mine;
+   if(!mine&&hadFocus)q('#az-prompt').focus({preventScroll:true});
    if(prompt!==lastPrompt){answer.value='';lastPrompt=prompt}
    if(!mine&&previous)answer.value='';
    if(document.activeElement===panel||document.activeElement===document.body||document.activeElement?.matches('#az-prompt')||document.activeElement?.closest('[hidden]')){
@@ -400,14 +404,22 @@
   finally{polling=false}
  }
  async function act(action,extra={}){
-  if(dispatching)return null;
+  if(dispatching||headingHome)return null;
+  const returnRide=action==='leave'&&(isPlaying(room?.phase)||isFinished(room?.phase));
   dispatching=true;epoch++;render();status('');
   try{
    const data=await req(action,extra);
    if(data.token&&data.room?.code){setSession({token:data.token,code:data.room.code});setAddress(session.code)}
    if(data.room)room=data.room;
    if(!data.ok){status(message(data.error,'That didn’t go through. Please try again.'));return null}
-   if(action==='leave'){setSession(null);room=null;setAddress(null);q('#az-code').value=''}
+   if(action==='leave'){
+    setSession(null);setAddress(null);q('#az-code').value='';
+    if(returnRide){
+     headingHome=true;arena.inert=true;clearInterval(clockTicker);
+     try{await globalThis.SanAztecArrival?.home()}
+     finally{headingHome=false;room=null;arena.inert=false;dismissParty()}
+    }else room=null;
+   }
    return data;
   }catch{status('Couldn’t reach the party. Try again in a moment.');return null}
   finally{dispatching=false;render();schedule()}
@@ -462,11 +474,16 @@
   else if(invite.length===6)q('#az-code').focus({preventScroll:true});
   else q('#az-nickname').focus({preventScroll:true});
  }
- function goHome(e){
-  e?.preventDefault();
+ function dismissParty(){
   if(standalone){location.assign('./');return}
   modal.close();
   setAddress(null);
+ }
+ function goHome(e){
+  e?.preventDefault();
+  if(headingHome)return;
+  if(session&&(isPlaying(room?.phase)||isFinished(room?.phase))){void act('leave');return}
+  dismissParty();
  }
  let backdropPointer=false;
  function isBackdrop(event){
@@ -483,10 +500,7 @@
   globalThis.SanAztecWin?.clear();
   globalThis.SanAztecArrival?.update(null);
  });
- modal.addEventListener('cancel',e=>{
-  e.preventDefault();
-  if(standalone)location.assign('./');else goHome(e);
- });
+ modal.addEventListener('cancel',goHome);
  q('.az-back').addEventListener('click',goHome);
  document.addEventListener('visibilitychange',()=>{if(modal.open&&!document.hidden){refresh();schedule()}});
  if(session&&invite.length===6&&session.code!==invite){setSession(null)}

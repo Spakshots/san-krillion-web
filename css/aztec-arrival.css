@@ -4,3 +4,6 @@
 
 .az-arrival.az-arrival-destination{animation:az-reveal-courtyard 390ms ease-out both}
 @keyframes az-reveal-courtyard{from{opacity:1}to{opacity:0}}
+
+.az-arrival.az-arrival-return{animation:az-depart-courtyard 240ms ease-in both}
+@keyframes az-depart-courtyard{from{opacity:0}to{opacity:1}}

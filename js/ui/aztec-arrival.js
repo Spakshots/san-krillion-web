@@ -94,12 +94,15 @@
   ctx.fillStyle=palette.land;ctx.fillRect(0,y,w,h-y);
   for(let x=-off;x<w;x+=tile.width)for(let row=y;row<h;row+=tile.height){ctx.drawImage(tile,x,row)}
  }
- function run(canvas,scenes,phase,started,initialElapsed){
+ function run(canvas,scenes,phase,started,initialElapsed,reverse=false){
   const ctx=canvas.getContext('2d',{alpha:false});
 
   function frame(now){
-   if(!layer)return;
-   const elapsed=initialElapsed+now-started,p=clamp(elapsed/cutoff);
+   if(layer!==canvas)return;
+   const t=now-started;
+   const elapsed=reverse?cutoff*(1-clamp((t-250)/1850)):initialElapsed+t;
+   const p=clamp(elapsed/cutoff);
+   canvas.dataset.sceneProgress=p.toFixed(3);
    const cw=Math.max(1,innerWidth),ch=Math.max(1,innerHeight);
    const compact=matchMedia('(pointer:coarse) and (max-width:950px)').matches;
    const portrait=compact&&cw<=560&&ch>cw;
@@ -140,9 +143,24 @@
    const coachWidth=140,coachHeight=coachWidth*65/142;
    canvas.dataset.coachX=(coachX*w).toFixed(2);
    if(ready(scenes.coach))ctx.drawImage(scenes.coach,Math.round(coachX*w-coachWidth*.5),Math.round(rail+5-coachHeight),coachWidth,coachHeight);
-   if(p<1)raf=requestAnimationFrame(frame);
+   if(reverse?t<2100:p<1)raf=requestAnimationFrame(frame);
   }
   frame(started);
+ }
+ function home(){
+  if(media.matches||document.hidden)return Promise.resolve();
+  const modal=document.querySelector('#az-modal[open]');
+  if(!modal)return Promise.resolve();
+  clear();
+  const phase=phaseAt(),scenes=preload(phase);
+  // Don’t replace the courtyard with a blank frame if the route art failed to load.
+  if(!ready(scenes.plate)||!ready(scenes.jungle)||!ready(scenes.coach))return Promise.resolve();
+  const canvas=layer=document.createElement('canvas');
+  canvas.className='az-arrival az-arrival-world az-arrival-return';
+  canvas.dataset.palette=phase.toLowerCase();canvas.setAttribute('aria-hidden','true');
+  modal.append(canvas);
+  run(canvas,scenes,phase,performance.now(),0,true);
+  return new Promise(resolve=>setTimeout(()=>{if(layer===canvas)clear();resolve()},2150));
  }
  function update(room){
   const remaining=Number(room?.travelMs??room?.boardingMs)||0;
@@ -160,5 +178,5 @@
   run(layer,scenes,phase,performance.now(),Math.max(0,cutoff-remaining));
  }
  media.addEventListener?.('change',()=>{if(media.matches)clear()});
- globalThis.SanAztecArrival=Object.freeze({update});
+ globalThis.SanAztecArrival=Object.freeze({update,home});
 })();
