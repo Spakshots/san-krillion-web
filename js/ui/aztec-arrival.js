@@ -3,7 +3,7 @@
  'use strict';
  const cutoff=3000,revealLead=175;
  const media=matchMedia('(prefers-reduced-motion: reduce)');
- let layer=null,active=null,raf=0,departing=null,arrivalCue=null;
+ let layer=null,active=null,raf=0,departing=null,arrivalCue=null,revealEdge=null,revealRaf=0;
  const art={Day:{plate:'world-day-clean.webp',sky:['#128ee0','#6fcfe2'],land:'#7e665e',grit:['#947a6f','#594e4b','#aa8a76','#68554f']},Sunset:{plate:'world-night-clean.webp',sky:['#693a7a','#f59a91'],land:'#65434b',grit:['#885c61','#4e3742','#ad7768','#76505a']},Night:{plate:'world-night-composed.webp',sky:['#0a1229','#24346a'],land:'#41293a',grit:['#614358','#301f31','#855b62','#4d3448']}};
  const cache=new Map();
  const train=`<svg viewBox="-70 -57 142 65" role="presentation" shape-rendering="crispEdges">
@@ -43,6 +43,7 @@
   cancelAnimationFrame(raf);raf=0;
   layer?.remove();layer=null;
   departing?.remove();departing=null;
+  cancelAnimationFrame(revealRaf);revealRaf=0;revealEdge?.remove();revealEdge=null;
   arrivalCue?.remove();arrivalCue=null;
   if(reset)active=null;
  }
@@ -66,15 +67,68 @@
   arrivalCue=cue;pit.append(cue);
   setTimeout(()=>{cue.remove();if(arrivalCue===cue)arrivalCue=null},780);
  }
- // Begin the visual overlap while the coach is still leaving the jungle.
- // The board countdown remains server-driven and is not started by this fade.
+ // Peel back the real jungle canvas in stepped bands. The gold seam is
+ // localized to the tessellated edge; the backdrop beneath is the live arena.
+ // Countdown and first fuse stay server-driven.
  function fadeToArena(){
   if(!layer)return;
   const frame=layer;layer=null;departing=frame;
-  const cleanup=()=>{if(departing===frame)departing=null;frame.remove()};
-  frame.addEventListener('animationend',cleanup,{once:true});
+  const cleanup=()=>{
+   if(departing===frame){
+    departing=null;cancelAnimationFrame(revealRaf);revealRaf=0;
+    revealEdge?.remove();revealEdge=null;
+   }
+   frame.remove();
+  };
   frame.classList.add('az-arrival-destination');pulseCourtyard();
-  setTimeout(cleanup,420);
+  if(!globalThis.CSS?.supports?.('clip-path','polygon(0% 0%, 100% 0%, 100% 100%)')){
+   frame.addEventListener('animationend',cleanup,{once:true});setTimeout(cleanup,420);return;
+  }
+  frame.classList.add('az-arrival-peel');
+  const ns='http://www.w3.org/2000/svg';
+  const edge=revealEdge=document.createElementNS(ns,'svg');
+  edge.setAttribute('class','az-arrival-peel-edge');
+  edge.setAttribute('viewBox','0 0 100 100');edge.setAttribute('preserveAspectRatio','none');
+  edge.setAttribute('aria-hidden','true');edge.setAttribute('shape-rendering','crispEdges');
+  const stroke=['jade','gold'].map(color=>{
+   const line=document.createElementNS(ns,'path');
+   line.setAttribute('class','az-peel-'+color);line.setAttribute('vector-effect','non-scaling-stroke');
+   edge.append(line);return line;
+  });
+  const grit=[1,3,4,6,7].flatMap((row,i)=>[0,1].map(j=>{
+   const bit=document.createElementNS(ns,'rect');
+   bit.setAttribute('width',j?.34:.7);bit.setAttribute('height',j?.43:.72);
+   bit.setAttribute('fill',(i+j)%3?'#f7cd83':'#8fcbb0');
+   edge.append(bit);return {bit,row,i,j};
+  }));
+  frame.after(edge);
+  const heights=[0,9,22,34,48,61,75,86,94,100],offsets=[-9,8,1,-5,13,4,-8,7,-6];
+  const begun=performance.now(),duration=390;
+  function peel(now){
+   if(departing!==frame)return;
+   const p=clamp((now-begun)/duration);
+   if(p>=1){cleanup();return;}
+   const progress=1-Math.pow(1-p,1.34);
+   const xs=offsets.map((offset,i)=>Math.round(clamp(-9+progress*122+Math.sin(Math.PI*p)*offset+(i%2),0,100)*2)/2);
+   const poly=['100% 0%','100% 100%'];
+   const path=[];
+   for(let i=0;i<xs.length;i++){
+    path.push(xs[i]+' '+heights[i],xs[i]+' '+heights[i+1]);
+   }
+   for(let i=xs.length-1;i>=0;i--)poly.push(xs[i]+'% '+heights[i+1]+'%',xs[i]+'% '+heights[i]+'%');
+   frame.style.clipPath='polygon('+poly.join(',')+')';
+   const d='M'+path.join('L');
+   for(const line of stroke)line.setAttribute('d',d);
+   edge.style.opacity=String(smooth(p*10)*smooth((1-p)*6));
+   for(const {bit,row,i,j} of grit){
+    bit.setAttribute('x',Math.max(0,xs[row]-1.1-i*.33-j*.8));
+    bit.setAttribute('y',heights[row]+2+(i*7+j*4)%9);
+   }
+   revealRaf=requestAnimationFrame(peel);
+  }
+  peel(begun);
+  // A backgrounded tab may lose its animation frame; never leave a blocker.
+  setTimeout(cleanup,500);
  }
  function cover(ctx,img,x,y,w,h){
   if(!ready(img))return;
