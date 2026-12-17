@@ -402,7 +402,8 @@
    const w=typeof room.winner==='string'?room.winner:room.winner?.name;
    const matchKey=room.code+':'+room.match;
    winnerHeading.textContent=w?w+' won':'The match is over';
-   q('#az-rematch').hidden=!host;
+   q('#az-rematch').hidden=false;
+   q('#az-rematch').disabled=dispatching||!(room.canRematch??((room.players?.length??0)>=2));
    const card=w&&me?.name===w?globalThis.SanAztecVictoryCard?.mount(winnerPanel,{
     name:w,points:me.points,hearts:me.hearts,answers:me.answers,bonusHearts:me.bonusHearts,matchKey
    }):null;
