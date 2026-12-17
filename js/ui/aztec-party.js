@@ -13,7 +13,7 @@
  modal.setAttribute('aria-labelledby','az-title');
  let arena=standalone;
  if(!arena){
-  modal.innerHTML='<div id="az-arena" class="az-layout"><section class="az-control-rail" id="az-controls" aria-labelledby="az-title" tabindex="-1"></section><section class="az-courtyard" aria-label="Aztec Mode courtyard" hidden><div class="az-arena-mark" aria-hidden="true"><span>San Krillion</span><strong>Aztec Mode</strong><small>THE MESA ARENA</small></div><div class="az-pit"><div class="az-ring" aria-hidden="true"></div><div class="az-guardian"><img src="./assets/aztec/guardian.svg?v=2" alt="" width="160" height="224"></div><ul class="az-seats" aria-label="Riders in the courtyard"></ul></div></section></div>';
+  modal.innerHTML='<div id="az-arena" class="az-layout"><section class="az-control-rail" id="az-controls" aria-labelledby="az-title" tabindex="-1"></section><section class="az-courtyard" aria-label="Aztec Mode courtyard" hidden><div class="az-arena-mark" aria-hidden="true"><span>San Krillion</span><strong>Aztec Mode</strong><small>THE MESA ARENA</small></div><div class="az-pit"><div class="az-ring" aria-hidden="true"></div><div class="az-guardian"><img src="./assets/aztec/guardian.svg?v=3" alt="" width="160" height="224"></div><ul class="az-seats" aria-label="Riders in the courtyard"></ul></div></section></div>';
   arena=modal.querySelector('#az-arena');
  }else modal.append(arena);
  document.body.append(modal);
@@ -437,7 +437,7 @@
     if(returnRide){
      headingHome=true;arena.inert=true;clearInterval(clockTicker);
      try{await globalThis.SanAztecArrival?.home()}
-     finally{headingHome=false;room=null;arena.inert=false;dismissParty()}
+     finally{headingHome=false;room=null;arena.inert=false;dismissParty(true)}
     }else room=null;
    }
    return data;
@@ -510,8 +510,12 @@
   else if(validCode(invite))q('#az-code').focus({preventScroll:true});
   else q('#az-nickname').focus({preventScroll:true});
  }
- function dismissParty(){
-  if(standalone){location.assign('./');return}
+ function dismissParty(returning=false){
+  if(standalone){
+   if(returning)globalThis.SanHomeReturn?.mark();
+   location.assign('./');return;
+  }
+  if(returning)globalThis.SanHomeReturn?.play();
   modal.close();
   setAddress(null);
  }

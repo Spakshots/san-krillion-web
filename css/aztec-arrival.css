@@ -32,3 +32,6 @@
 .az-peel-jade{stroke:#69ae9e;stroke-width:7;opacity:.48}
 .az-peel-gold{stroke:#ffda91;stroke-width:2.4}
 @media(prefers-reduced-motion:reduce){.az-arrival-peel-edge{display:none!important}}
+
+/* Standalone Aztec keeps the real Daily scene ready off-screen for the return frame. */
+body.az-standalone #mesa-world{visibility:hidden;filter:none!important}

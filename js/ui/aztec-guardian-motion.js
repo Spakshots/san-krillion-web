@@ -2,10 +2,10 @@
 (() => {
  'use strict';
  const media=window.matchMedia?.('(prefers-reduced-motion: reduce)');
- const DURATION=790, strikeAt=410;
+ const DURATION=790, strikeAt=410, BOLT_DURATION=1330;
  const parts=Object.freeze([
   'step','legs','idle-arms','rig','rear-leg','front-leg','rear-foot','front-foot','tunic',
-  'arm-back-b','arm-back-a','arm-lead-b','arm-lead-a','cuff','staff','shaft-shadow','shaft','tip','tip-edge','grip'
+  'arm-back-b','arm-back-a','back-guard','back-cuff','back-fist','arm-lead-b','arm-lead-a','lead-guard','cuff','staff','shaft-shadow','shaft','tip','tip-edge','grip'
  ]);
  const templates=new Map();
  let active=null, revision=0;
@@ -14,6 +14,67 @@
  const line=(...ps)=>ps.map(([x,y],i)=>(i?'L':'M')+n(x)+' '+n(y)).join(' ');
  const lerp=(a,b,t)=>a+(b-a)*t;
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ // Stamp joint-to-joint paths one pixel at a time. This preserves the
+ // beveled square stair-steps of the native 80 x 112 sprite at each pose.
+ const pixelRect=(x,y,w,h)=>'M'+Math.round(x)+' '+Math.round(y)+'h'+w+'v'+h+'h-'+w+'z';
+ function pixelLimb(points,w,h=w){
+  const seen=new Set(),chunks=[];
+  for(let i=1;i<points.length;i++){
+   const [ax,ay]=points[i-1],[bx,by]=points[i],steps=Math.max(1,Math.ceil(Math.max(Math.abs(bx-ax),Math.abs(by-ay))));
+   for(let j=0;j<=steps;j++){
+    const x=Math.round(lerp(ax,bx,j/steps)),y=Math.round(lerp(ay,by,j/steps)),key=x+','+y;
+    if(seen.has(key))continue;
+    seen.add(key);chunks.push(pixelRect(x-Math.floor(w/2),y-Math.floor(h/2),w,h));
+   }
+  }
+  return chunks.join('');
+ }
+ let audio=null,noise=null;
+ function soundEnabled(){
+  try {const prefs=JSON.parse(localStorage.getItem('mesa-rare-v2')||'null')?.prefs;
+   return prefs?.sound!==false&&prefs?.soundMode!=='off';
+  }catch{return true}
+ }
+ function armAudio(event){
+  if(!event.isTrusted||!soundEnabled()||!event.target?.closest?.('#az-modal,.az-launch,#az-arena'))return;
+  try {
+   const Audio=window.AudioContext||window.webkitAudioContext;
+   if(!Audio)return;
+   audio ||= new Audio();
+   if(audio.state!=='running')void audio.resume().catch(()=>{});
+  }catch{}
+ }
+ document.addEventListener('pointerdown',armAudio,{capture:true,passive:true});
+ document.addEventListener('keydown',armAudio,{capture:true});
+ function cue(kind){
+  if(!audio||audio.state!=='running'||!soundEnabled())return;
+  try {
+   const at=audio.currentTime+.005,output=audio.createGain();
+   output.gain.value=.31;output.connect(audio.destination);
+   function tone(type,hz,to,delay,level,decay){
+    const o=audio.createOscillator(),g=audio.createGain(),t=at+delay;
+    o.type=type;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(to,t+decay);
+    g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(level,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+decay);
+    o.connect(g).connect(output);o.start(t);o.stop(t+decay+.008);
+   }
+   if(kind==='raise'){
+    tone('triangle',118,146,0,.17,.17);tone('sine',311,415,.062,.11,.21);tone('sine',466,524,.107,.07,.22);
+   }else{
+    tone('triangle',125,37,0,.23,.38);tone('sine',587,261,0,.095,.28);tone('sine',784,392,.054,.06,.4);
+    if(!noise){
+     noise=audio.createBuffer(1,Math.round(audio.sampleRate*.50),audio.sampleRate);
+     const values=noise.getChannelData(0);let prev=0;
+     for(let i=0;i<values.length;i++){prev=(prev+(Math.random()*2-1)*.34)/1.21;values[i]=prev}
+    }
+    const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),g=audio.createGain();
+    source.buffer=noise;filter.type='lowpass';filter.frequency.setValueAtTime(940,at);filter.frequency.exponentialRampToValueAtTime(160,at+.42);
+    g.gain.setValueAtTime(.001,at);g.gain.exponentialRampToValueAtTime(.37,at+.013);g.gain.exponentialRampToValueAtTime(.001,at+.48);
+    source.connect(filter).connect(g).connect(output);source.start(at);source.stop(at+.50);
+   }
+   document.documentElement.dataset.azGuardianCue=kind;
+   setTimeout(()=>output.disconnect(),700);
+  }catch{}
+ }
  const keyframes=[
   // time, hip crouch, shoulder lift, bow, horizontal elbow spread, hand up, hand spread
   [0,   0, 0,   0,  8, -14, 6],
@@ -49,7 +110,7 @@
  function stop(){
   revision++;
   if(!active)return;
-  cancelAnimationFrame(active.raf);
+  cancelAnimationFrame(active.raf);clearTimeout(active.end);
   active.guardian.classList.remove('azg-moving');
   active.svg.remove();active.bolt?.remove();
   active=null;
@@ -78,10 +139,11 @@
   if(media?.matches||!guardian?.isConnected||!target?.isConnected)return false;
   const img=guardian.querySelector('img');
   if(!img)return false;
-  stop();const gesture=revision,start=performance.now();
+  stop();const gesture=revision;
   const fallback={name:target.dataset.rider,rect:target.getBoundingClientRect()};
   void prep(guardian).then(source=>{
    if(!source||revision!==gesture||media?.matches||!guardian.isConnected)return;
+   const start=performance.now();
    const theImage=img.getBoundingClientRect(),container=guardian.getBoundingClientRect();
    const unit=Math.min(theImage.width/80,theImage.height/112);
    if(unit<=0)return;
@@ -93,43 +155,45 @@
    svg.style.cssText='left:'+(left-container.left)+'px;top:'+(top-container.top)+'px;width:'+width+'px;height:'+height+'px';
    const r=Object.fromEntries(parts.map(p=>[p,svg.querySelector('[data-azg="'+p+'"]')]));
    r.staff.setAttribute('display','none');
-   r.legs.setAttribute('display','none');
-   r['idle-arms'].setAttribute('display','none');
+   // Retain the actual head, feet and torso. Only replace the side arms.
+   const clip=document.createElementNS(svg.namespaceURI,'clipPath'),rect=document.createElementNS(svg.namespaceURI,'rect');
+   clip.id='azg-torso-'+gesture;rect.setAttribute('x','24');rect.setAttribute('width','32');rect.setAttribute('height','112');clip.append(rect);svg.prepend(clip);
+   r['idle-arms'].setAttribute('clip-path','url(#'+clip.id+')');
+   for(const part of ['leg-links','boots','tunic','staff'])svg.querySelector('[data-azg="'+part+'"]')?.setAttribute('display','none');
    r.rig.removeAttribute('display');
    guardian.append(svg);
    guardian.classList.add('azg-moving');
    const state={guardian,svg,raf:null,bolt:null,flashed:false};
-   active=state;
+   active=state;cue('raise');
    const xform=(name,txt)=>r[name].setAttribute('transform',txt);
-   const draw=(name,...xs)=>r[name].setAttribute('d',line(...xs));
    function paint(now){
     if(active!==state)return;
     if(!guardian.isConnected){stop();return;}
     const ms=now-start,t=clamp(ms/DURATION,0,1);
-    if(t>=1){stop();return;}
+    if(t>=1){
+     state.svg.remove();state.guardian.classList.remove('azg-moving');
+     state.end=setTimeout(()=>{if(active===state)stop()},Math.max(0,strikeAt+BOLT_DURATION-ms));
+     return;
+    }
     const [crouch,lift,bow,spread,raised,handSpread]=interpolate(t);
-    // Feet stay planted; knees and shoulders move about their own joints.
-    const hips=[40+bow,84+crouch];
-    const upper=[bow, crouch*.55-lift];
-    const footA=[29,98],footB=[51,98];
-    const jointA=[lerp(footA[0],hips[0]-6,.48)-2,91+crouch*.26];
-    const jointB=[lerp(footB[0],hips[0]+6,.4)+2,91+crouch*.26];
-    xform('step',pos(...upper)+' rotate('+n(bow*1.3)+' 40 66)');
-    xform('tunic',pos(...hips)+' rotate('+n(bow)+')');
-    draw('rear-leg',[hips[0]-6,hips[1]+3],jointA,footA);
-    draw('front-leg',[hips[0]+6,hips[1]+3],jointB,footB);
-    xform('rear-foot',pos(...footA));xform('front-foot',pos(...footB));
+    const upper=[Math.round(bow),Math.round(crouch*.55-lift)];
+    xform('step',pos(...upper));
     for(const side of [-1,1]){
      const arm=side<0?'back':'lead';
      const shoulder=[40+side*13+upper[0],66+upper[1]];
-     const elbow=[shoulder[0]+side*spread,shoulder[1]+6-raised*.51+(side<0?1.5:0)];
+     const elbow=[shoulder[0]+side*spread,shoulder[1]+5-raised*.51+(side<0?1.5:0)];
      const hand=[elbow[0]+side*handSpread,shoulder[1]-raised+(side<0?1:0)];
-     for(const color of ['a','b'])draw('arm-'+arm+'-'+color,shoulder,elbow,hand);
-     if(side>0){draw('cuff',[lerp(elbow[0],hand[0],.76),lerp(elbow[1],hand[1],.76)],hand);xform('grip',pos(...hand));}
+     const joint=[lerp(elbow[0],hand[0],.64),lerp(elbow[1],hand[1],.64)];
+     r['arm-'+arm+'-b'].setAttribute('d',pixelLimb([shoulder,elbow,hand],11,10)+pixelRect(hand[0]-4,hand[1]-5,9,9));
+     r['arm-'+arm+'-a'].setAttribute('d',pixelLimb([shoulder,elbow,hand],8,7));
+     r[arm+'-guard'].setAttribute('d',pixelLimb([elbow,joint],7,6));
+     r[side>0?'cuff':'back-cuff'].setAttribute('d',pixelLimb([joint,[lerp(elbow[0],hand[0],.86),lerp(elbow[1],hand[1],.86)]],6,5));
+     if(side>0)xform('grip',pos(Math.round(hand[0]),Math.round(hand[1])));
+     else r['back-fist'].setAttribute('d',pixelRect(hand[0]-3,hand[1]-4,6,7));
     }
     if(ms>=strikeAt&&!state.flashed){
      state.flashed=true;
-     state.bolt=makeBolt(guardian.parentElement,target,fallback);
+     state.bolt=makeBolt(guardian.parentElement,target,fallback);cue('strike');
     }
     state.raf=requestAnimationFrame(paint);
    }

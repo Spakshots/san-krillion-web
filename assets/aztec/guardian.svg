@@ -39,14 +39,18 @@
   <path fill="#8f5250" d="M-12-12h24V3H7v5H-7V3h-5z"/>
   <path fill="#e2ab68" d="M-12-7h24v3h-24z"/><path fill="#d33a51" d="M-4-8h8v6h-8z"/>
  </g>
- <g data-azg="back-arm" stroke-linecap="square" fill="none">
-  <path data-azg="arm-back-b" stroke="#392735" stroke-width="10"/>
-  <path data-azg="arm-back-a" stroke="#9e5448" stroke-width="7"/>
+ <g data-azg="back-arm">
+  <path data-azg="arm-back-b" fill="#211a24"/>
+  <path data-azg="arm-back-a" fill="#52313a"/>
+  <path data-azg="back-guard" fill="#b8544e"/>
+  <path data-azg="back-cuff" fill="#df895e"/>
+  <path data-azg="back-fist" fill="#c78e61"/>
  </g>
- <g data-azg="lead-arm" stroke-linecap="square" fill="none">
-  <path data-azg="arm-lead-b" stroke="#302332" stroke-width="11"/>
-  <path data-azg="arm-lead-a" stroke="#cd8058" stroke-width="7"/>
-  <path data-azg="cuff" stroke="#efb778" stroke-width="6"/>
+ <g data-azg="lead-arm">
+  <path data-azg="arm-lead-b" fill="#211a24"/>
+  <path data-azg="arm-lead-a" fill="#52313a"/>
+  <path data-azg="lead-guard" fill="#b8544e"/>
+  <path data-azg="cuff" fill="#df895e"/>
  </g>
  <g data-azg="staff">
   <path data-azg="shaft-shadow" fill="none" stroke="#3d2732" stroke-width="3.5"/>

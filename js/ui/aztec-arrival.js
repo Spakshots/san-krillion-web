@@ -168,6 +168,22 @@
   ctx.fillStyle=palette.land;ctx.fillRect(0,y,w,h-y);
   for(let x=-off;x<w;x+=tile.width)for(let row=y;row<h;row+=tile.height){ctx.drawImage(tile,x,row)}
  }
+ // Sample the same rendered scene the landing page uses. It includes the
+ // settled platform, parked coach, filtered artwork and real DPR/crop.
+ function paintHomeHandoff(ctx,canvas,w,h,alpha){
+  if(alpha<=0)return;
+  const home=document.getElementById('mesa-world');
+  if(!home?.width||!home.height||home.dataset.scenePlate==='loading'||!home.dataset.scenePlate)return;
+  const a=canvas.getBoundingClientRect(),b=home.getBoundingClientRect();
+  if(!a.width||!a.height||!b.width||!b.height)return;
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  const filter=getComputedStyle(home).filter;
+  if('filter' in ctx&&filter&&filter!=='none')ctx.filter=filter;
+  ctx.drawImage(home,(b.left-a.left)*w/a.width,(b.top-a.top)*h/a.height,b.width*w/a.width,b.height*h/a.height);
+  ctx.restore();
+  canvas.dataset.homeSample='1';
+ }
  function run(canvas,scenes,phase,started,initialElapsed,reverse=false){
   const ctx=canvas.getContext('2d',{alpha:false});
 
@@ -184,12 +200,17 @@
    const w=Math.max(195,Math.round(cw/px)),h=Math.max(220,Math.round(ch/px));
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
    ctx.imageSmoothingEnabled=false;
-   const rail=h*(portrait?.808:.78);
+   const rideRail=portrait?.808:.78;
+   const settle=reverse?smooth(p/.23):1;
+   const rail=h*lerp(.67+(portrait?.028:0),rideRail,settle);
+   canvas.dataset.railY=rail.toFixed(2);
    // The start uses the same home viewport projection and source coordinates as Daily.
    const mobileH=h*.77, sunset=phase==='Sunset';
-   const destH=compact?(sunset?Math.max(mobileH,rail/.872)*(portrait?.76:1):mobileH):Math.max(rail/.872,w*450/1080);
+   const rideDestH=sunset?Math.max(mobileH,rail/.872)*(portrait?.76:1):mobileH;
+   const homeDestH=sunset?Math.max(h*.60,rail/.872)*(portrait?.76:1):h*.60;
+   const destH=compact?lerp(homeDestH,rideDestH,settle):Math.max(rail/.872,w*450/1080);
    const top=rail-.872*destH, mobileView=Math.min(920,w/Math.max(w/920,h*.56/450));
-   const view=compact?mobileView*mobileH/destH:w*450/destH,scale=w/view;
+   const view=compact?lerp(mobileView,mobileView*mobileH/destH,settle):w*450/destH,scale=w/view;
    const start=clamp(540-view/2,0,3392-view)*scale;
    const cityW=3392*scale;
    // Keep the same city plate running underneath the whole shot. Jungle is
@@ -216,7 +237,10 @@
    const coachX=p<.22?lerp(.5,.60,smooth(p/.22)):p<.62?lerp(.60,.69,(p-.22)/.4):p<.82?lerp(.69,.80,(p-.62)/.20):lerp(.80,1.13,((p-.82)/.18)**1.2);
    const coachWidth=140,coachHeight=coachWidth*65/142;
    canvas.dataset.coachX=(coachX*w).toFixed(2);
-   if(ready(scenes.coach))ctx.drawImage(scenes.coach,Math.round(coachX*w-coachWidth*.5),Math.round(rail+5-coachHeight),coachWidth,coachHeight);
+   if(reverse&&typeof MesaWorld!=='undefined'&&MesaWorld.shareCoach){
+    MesaWorld.shareCoach(ctx,Math.round(coachX*w),Math.round(rail-2),1);
+   }else if(ready(scenes.coach))ctx.drawImage(scenes.coach,Math.round(coachX*w-coachWidth*.5),Math.round(rail+lerp(2,5,settle)-coachHeight),coachWidth,coachHeight);
+   if(reverse)paintHomeHandoff(ctx,canvas,w,h,smooth((.16-p)/.16));
    if(!reverse&&layer===canvas&&elapsed>=cutoff-revealLead)fadeToArena();
    if(reverse?t<2100:p<1)raf=requestAnimationFrame(frame);
   }
