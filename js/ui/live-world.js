@@ -623,15 +623,20 @@ const platformWalks=[
  [-1,1,2,15,3.0],[1,-1,2,17,3.72]
 ];
 const INTRO_DELAY=280,INTRO_ROLL=1230,INTRO_RING_AT=.55;
-let resolveArrival=null,parking=Promise.resolve();
+const arrivalParams=new URLSearchParams(location.search);
+let resolveArrival=null,parking=Promise.resolve(),arrivalHeld=
+ !!document.querySelector('[data-fast-home]')&&!mq.matches&&!arrivalParams.has('code')&&!arrivalParams.has('aztec');
 function finishRoll(){resolveArrival?.();resolveArrival=null}
-function clearArrival(){arrivalElapsed=null;arrivalPaintAt=null;arrivalBell=null;finishRoll()}
+function clearArrival(){arrivalHeld=false;arrivalElapsed=null;arrivalPaintAt=null;arrivalBell=null;finishRoll()}
 function beginArrival(bell){
+ arrivalHeld=false;
  if(mq.matches||arrivalElapsed!==null&&arrivalElapsed<INTRO_DELAY+INTRO_ROLL)return parking;
  arrivalElapsed=0;arrivalPaintAt=null;arrivalBell=typeof bell==='function'?bell:null;
  return parking=new Promise(resolve=>{resolveArrival=resolve});
 }
 function openingCoach(ts,anchor){
+ if(mq.matches&&(arrivalElapsed!==null||arrivalHeld))clearArrival();
+ if(arrivalHeld&&mode==='home'&&!mq.matches)return {x:-78,phase:'waiting',rolling:false};
  if(arrivalElapsed===null||mode!=='home'||mq.matches)return {x:anchor,phase:'parked',rolling:false};
  // Advance from frames actually painted, not elapsed wall time. A blocked
  // tab or a slow first decode must not teleport the coach down the rail.
@@ -863,5 +868,5 @@ function shareCoach(ctx,x,y,scale){
  const shape=(points,color)=>{ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=color;ctx.fill()};
  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);coach(0,0,false,0,ctx,rect,shape,0);ctx.restore();
 }
-return {to,shareCoach,homeGeometry,homePlate:currentPlate,arrive:beginArrival,depart(){if(!mq.matches)departureAt=performance.now()},view(v){const previous=mode;mode=v;if(v==='home'){if(previous!=='home')fillArrivalSeats();burst=null;departureAt=null}else{clearArrival();platformReadyAt=null;resetWalkerDrag()}},isMoving:()=>!!motion,feedback(points,ink,score){burst={points,ink,score,at:performance.now()}}};
+return {to,shareCoach,homeGeometry,homePlate:currentPlate,holdArrival(){if(!mq.matches&&mode==='home'&&arrivalElapsed===null)arrivalHeld=true},arrive:beginArrival,depart(){if(!mq.matches)departureAt=performance.now()},view(v){const previous=mode;mode=v;if(v==='home'){if(previous!=='home')fillArrivalSeats();burst=null;departureAt=null}else{clearArrival();platformReadyAt=null;resetWalkerDrag()}},isMoving:()=>!!motion,feedback(points,ink,score){burst={points,ink,score,at:performance.now()}}};
 })();

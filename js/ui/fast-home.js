@@ -12,34 +12,41 @@
  board.textContent=done?'View today’s score':resume?'Resume daily':'Begin Ride';
  board.classList.toggle('board-ready',!done&&!resume);
  let work=null, action=null, failed=false, ready=false;
- let homeArrival=false, parking=Promise.resolve();
+ let homeArrival=false, parking=null, queuedRide=false;
  function retryNote(){
   failed=true;credits.textContent='Couldn’t load the route. Refresh to try again.';
+  if(homeArrival)MesaWorld.arrive();
   main.removeAttribute('aria-busy');
  }
  function load(){
   if(work)return work;
   main.setAttribute('aria-busy','true');
   const links=[...manifest.content.querySelectorAll('script[src]')].map(tag=>tag.getAttribute('src'));
-  // Download while the rider picks a name. Let the intro finish before
-  // evaluating the heavy scripts on the same thread that draws the trolley.
-  const preloads=[];
-  if(homeArrival){
-   for(const src of links){
-    const link=document.createElement('link');
-    link.rel='preload';link.as='script';link.href=src;
-    preloads.push(link);document.head.append(link);
-   }
-  }
-  work=Promise.race([parking,new Promise(resolve=>setTimeout(resolve,3300))]).then(()=>Promise.all(links.map(src=>new Promise((resolve,reject)=>{
+  // Download and initialize Daily while the rider picks a name. The
+  // canvas holds the trolley offscreen until JS is done with the route.
+  work=Promise.all(links.map(src=>new Promise((resolve,reject)=>{
    const script=document.createElement('script');script.async=false;
    script.onload=resolve;script.onerror=()=>reject(Error('Daily asset unavailable'));
    script.src=src;document.head.append(script);
-  })))).finally(()=>preloads.forEach(link=>link.remove())).then(()=>{
+  }))).then(()=>{
    if(main.contains(shell))throw Error('Daily did not mount');
    ready=true;main.removeAttribute('aria-busy');
-   const next=action;action=null;
-   if(next&&!document.querySelector('#az-modal[open]'))next();
+   if(homeArrival){
+    parking=MesaWorld.arrive(()=>{
+     const pref=fromStorage().prefs;
+     if(pref?.sound!==false&&pref?.soundMode!=='off'&&!document.querySelector('dialog[open]'))MesaSfx.play('arrive');
+    });
+    if(action){
+     const button=main.querySelector('#board-form .board-button');
+     if(button&&queuedRide)button.textContent='Boarding…';
+    }
+   }
+   const proceed=()=>{
+    parking=null;
+    const next=action;action=null;
+    if(next&&!document.querySelector('#az-modal[open]')&&document.body.classList.contains('home-view'))next();
+   };
+   if(parking)parking.then(proceed);else proceed();
   }).catch(retryNote);
   return work;
  }
@@ -62,22 +69,32 @@
   if(!shell.contains(t)||t===board)return;
   if(t.id==='hear-trolley'){
    e.preventDefault();e.stopImmediatePropagation();
-   MesaSfx.play('hear-trolley');MesaWorld.arrive();return;
+   MesaSfx.play('hear-trolley');if(!homeArrival)MesaWorld.arrive();return;
   }
   if(t.dataset.go){
    e.preventDefault();e.stopImmediatePropagation();
    request(()=>main.querySelector(`[data-go="${t.dataset.go}"]`)?.click());
   }
  }
- document.addEventListener('click',onClick,true);
+ document.addEventListener('click',e=>{
+  if(e.target.closest?.('.az-launch'))action=null;
+  onClick(e);
+ },true);
+ document.addEventListener('submit',e=>{
+  if(!ready||!parking||e.target?.id!=='board-form')return;
+  e.preventDefault();e.stopImmediatePropagation();
+  action=()=>document.getElementById('board-form')?.requestSubmit();
+  const button=e.target.querySelector('.board-button');
+  if(button)button.textContent='Boarding…';
+ },true);
  shell.querySelector('#board-form').addEventListener('submit',e=>{
-  e.preventDefault();request(()=>document.getElementById('board-form')?.requestSubmit());
+  e.preventDefault();queuedRide=true;request(()=>document.getElementById('board-form')?.requestSubmit());
  });
  // Let the scene, typography and controls reach their first paint before background warmup.
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const invite=new URL(location.href).searchParams;
- if(!reduced&&!invite.has('code')&&!invite.has('aztec')&&!document.hidden&&!document.querySelector('#az-modal[open]')){
-  homeArrival=true;parking=MesaWorld.arrive(()=>{const pref=fromStorage().prefs;if(pref?.sound!==false&&pref?.soundMode!=='off'&&!document.querySelector('dialog[open]'))MesaSfx.play('arrive');});
+ if(!reduced&&!invite.has('code')&&!invite.has('aztec')){
+  homeArrival=true;MesaWorld.holdArrival();
  }
  // The first frame is for the homepage; the next starts loading the route.
  const nameDialog=document.getElementById('first-rider');

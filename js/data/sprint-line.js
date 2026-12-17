@@ -3,7 +3,15 @@
 const SAN_SPRINT=(()=>{
 'use strict';
 const old=[...BANK_V3,...SAN_WEEK_NEW],byId=new Map(old.map(q=>[q.id,q])),pools={},unique=new Set();
-const norm=Mesa.norm;
+// These frozen banks reuse course names, catalog codes and aliases across
+// many stops. Normalize each distinct string at most once per compilation.
+const normalized=new Map();
+const norm=value=>{
+ const cached=normalized.get(value);
+ if(cached!==undefined)return cached;
+ const key=Mesa.norm(value);
+ normalized.set(value,key);return key;
+};
 const editorialGuess=new Set('Hepner Hall;Love Library;Aztec Student Union;Montezuma Hall;Conrad Prebys Aztec Student Union;Metzli;Viejas Arena;Snapdragon Stadium;Linda Vista;Panda Express;Starbucks;The Halal Shack;Jamal’s Chicken;Big City Bagels Cafe;Texcoco;Chapultepec;Zura Hall;Lacrosse;Ultimate Frisbee;Cheerleading;Marshall Faulk;Kawhi Leonard;Tony Gwynn;Donnel Pumphrey;Rashaad Penny;College Avenue;Montezuma Road;Old Town Transit Center;SDSU Transit Center;Balboa Park;Pacific Beach;Ocean Beach;Calculus I;Introductory Psychology;Psychology;Computer Science;Business Administration;Aerospace Engineering;African Studies;Alpha Phi;Sigma Chi'.split(';').map(norm));
 const traps=new Set('Metzli;Montezuma Hall;Aztec Student Union;Conrad Prebys Aztec Student Union;Linda Vista;Texcoco;The Halal Shack;Jamal’s Chicken;Big City Bagels Cafe;Ultimate Frisbee;Cheerleading;Donnel Pumphrey;Rashaad Penny;Montezuma Road;SDSU Transit Center;Calculus for the Life Sciences;Aerospace Engineering'.split(';').map(norm));
 const pointNames={10:'High Schooler',15:'Freshman',20:'Freshman',30:'Sophomore',60:'Junior',85:'Senior',100:'1 in San Krillion'};
@@ -20,8 +28,8 @@ function merge(rows){
  const list=new Map();
  for(const row of rows){
   if(!row.names?.[0])continue;
-  const entry=list.get(canonical(row));
-  if(!entry)list.set(canonical(row),{...row,names:[...row.names]});
+  const key=canonical(row),entry=list.get(key);
+  if(!entry)list.set(key,{...row,names:[...row.names]});
   else {entry.names.push(...row.names);entry.note??=row.note;entry.source??=row.source}
  }
  const owned=new Set(list.keys()),counts=new Map();
@@ -835,5 +843,6 @@ for(const x of [...(typeof SAN_SUBJECT_ROTATION==='undefined'?[]:SAN_SUBJECT_ROT
  topical[x.date]=slots.map(id=>id===x.old?x.id:id);
  claimed.add(x.id);usedPrompts.add(norm(x.question));bank.push(finalize(q));
 }
+normalized.clear();
 return {start:WELCOME_START,end:lastDay,days,bank,tiers,tier,topical};
 })();
