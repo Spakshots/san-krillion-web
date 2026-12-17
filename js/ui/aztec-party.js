@@ -27,7 +27,8 @@
  modal.append(countdownMessage);
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const COUNTDOWN_MS=5000,STRIKE_WINDUP_MS=350,BOLT_MS=1500;
- let timedSnapshot=null,snapshotAt=0,clockTicker=0,lastCountdownDigit='',prepClock=null,impact=null,impactTimer=0,seenCue='';
+ const snapshotTransport=new WeakMap();const SLOW_SNAPSHOT_MS=350,MAX_ESTIMATED_AGE_MS=1000;
+ let turnAnchor=null,timedSnapshot=null,snapshotAt=0,clockTicker=0,lastCountdownDigit='',prepClock=null,impact=null,impactTimer=0,seenCue='';
  let expiryProbe='',correction=null;
  let winCueTimer=0,seenWinCue='',focusedResultKey='',finishHold='',finishHoldTimer=0;
  let speechTimer=0,speechSending=false,queuedSpeech=null,localSpeech=null,speechSeq=Date.now();
@@ -320,7 +321,21 @@
   return true;
  }
  function render(){
-  if(timedSnapshot!==room){timedSnapshot=room;snapshotAt=performance.now()}
+  if(timedSnapshot!==room){
+   timedSnapshot=room;const now=performance.now();
+   snapshotAt=now;
+   const turnMs=Number(room?.turnMs);
+   if(isPlaying(room?.phase)&&!Number(room.boardingMs)&&!Number(room.strikeMs)&&turnMs>0){
+    const key=[room.code,room.match,room.turnKey].join(':');
+    const timing=snapshotTransport.get(room);
+    // RTT is only an estimate of age. Leave healthy responses alone and never
+    // let another snapshot extend a deadline already established for this turn.
+    const age=timing?.rtt>SLOW_SNAPSHOT_MS?Math.min(MAX_ESTIMATED_AGE_MS,(timing.rtt-SLOW_SNAPSHOT_MS)/2):0;
+    const deadline=(timing?.received??now)+turnMs-age;
+    turnAnchor={key,end:turnAnchor?.key===key?Math.min(turnAnchor.end,deadline):deadline};
+    snapshotAt=turnAnchor.end-turnMs;
+   }else turnAnchor=null;
+  }
   if(headingHome)return;
   const newImpact=prepareImpact();
   if(!isFinished(room?.phase))timedWin=false;
@@ -529,8 +544,10 @@
   if(session) init.headers.Authorization='Bearer '+session.token;
   if(action){init.method='POST';init.headers['Content-Type']='application/json';init.body=JSON.stringify({action,code:session?.code,...extra})}
   else url.searchParams.set('code',session.code);
+  const started=performance.now();
   const response=await fetch(url,init);
-  const data=await response.json();
+  const data=await response.json(),received=performance.now();
+  if(data?.room&&typeof data.room==='object')snapshotTransport.set(data.room,{received,rtt:received-started});
   return {...data,http:response.status};
  }
  function message(err,defaultMessage){
