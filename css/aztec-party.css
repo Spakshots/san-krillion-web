@@ -200,3 +200,8 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
 .az-speech.is-draft .az-speech-word::after{content:"";display:inline-block;background:currentColor;width:1px;height:.82em;margin-left:3px;vertical-align:-.03em;animation:az-draft-caret 850ms steps(1,end) infinite}
 @keyframes az-draft-caret{50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){.az-speech.is-draft .az-speech-word::after{animation:none}}
+
+/* A correct answer sends one pixel ember around the ground ring. */
+.az-pit.az-fuse-moving .az-fuse-spark{visibility:hidden}
+.az-handoff-spark{position:absolute;left:0;top:0;width:10px;height:10px;z-index:98;display:block;pointer-events:none;background:#ffea9a;box-shadow:0 0 0 2px #df8e4e,0 0 10px 5px #f3a14f9c}
+.az-handoff-spark::after{content:"";position:absolute;width:4px;height:4px;left:3px;top:3px;background:#fff8cf}

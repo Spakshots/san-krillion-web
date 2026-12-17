@@ -126,6 +126,53 @@
   }
  }
  function seatFor(name){return [...arena.querySelectorAll('.az-seat')].find(el=>el.dataset.rider===name)}
+ let lastFuseTurn=null,handoffEffect=null;
+ const seatAngle=(index,count)=>(index+.5)*2*Math.PI/Math.max(2,count)+Math.PI/2;
+ function clearHandoff(){
+  handoffEffect?.remove();handoffEffect=null;
+  q('.az-pit').classList.remove('az-fuse-moving');
+ }
+ function updateHandoff(){
+  const riders=room?.players||[];
+  const current=riders.findIndex(p=>p.active);
+  const next=room&&isPlaying(room.phase)&&!Number(room.boardingMs)&&current>=0
+   ?{code:room.code,match:room.match,turn:room.turnKey,name:riders[current].name}:null;
+  const old=lastFuseTurn;lastFuseTurn=next;
+  if(!next){if(handoffEffect)clearHandoff();return;}
+  if(!old||old.turn===next.turn)return;
+  if(handoffEffect)clearHandoff();
+  if(old.code!==next.code||old.match!==next.match||next.turn!==old.turn+1||
+     room.latest?.kind!=='answer'||room.latest.by!==old.name||old.name===next.name||
+     motion.matches||document.hidden)return;
+  const fromIndex=riders.findIndex(p=>p.name===old.name);
+  const pit=q('.az-pit'),from=seatFor(old.name),to=seatFor(next.name);
+  if(fromIndex<0||!from||!to)return;
+  const a=from.querySelector('.az-rider').getBoundingClientRect();
+  const b=to.querySelector('.az-rider').getBoundingClientRect();
+  const size=pit.getBoundingClientRect();
+  if(!size.width||!size.height||!a.height||!b.height)return;
+  const start=seatAngle(fromIndex,riders.length);
+  const steps=(current-fromIndex+riders.length)%riders.length;
+  const sweep=steps*2*Math.PI/riders.length;
+  if(!steps)return;
+  const dot=document.createElement('i');
+  if(!dot.animate)return;
+  dot.className='az-handoff-spark';dot.setAttribute('aria-hidden','true');
+  dot.dataset.from=old.name;dot.dataset.to=next.name;
+  const frames=[];
+  for(let i=0;i<=24;i++){
+   const t=i/24,angle=start+t*sweep;
+   const x=size.width*(.5+.41*Math.cos(angle));
+   const foot=size.height*(.67+.19*Math.sin(angle));
+   const sparkHeight=(a.height*(1-t)+b.height*t)*.88;
+   const y=foot-sparkHeight-Math.sin(Math.PI*t)*Math.min(22,size.height*.06);
+   frames.push({transform:'translate('+x+'px,'+y+'px) translate(-50%,-50%)',opacity:(i===0||i===24) ? .88 : 1});
+  }
+  pit.append(dot);pit.classList.add('az-fuse-moving');handoffEffect=dot;
+  const animation=dot.animate(frames,{duration:Math.min(610,280+sweep*100),easing:'linear'});
+  animation.onfinish=()=>{if(handoffEffect===dot)clearHandoff()};
+ }
+ motion.addEventListener('change',()=>{if(motion.matches&&handoffEffect)clearHandoff()});
  function animateTimeout(name){
   const seat=seatFor(name),pit=q('.az-pit'),guardian=q('.az-guardian');
   if(!seat||!pit||!guardian)return;
@@ -185,6 +232,7 @@
   controls.forEach(s=>{q(s).disabled=dispatching});
   renderArena();
   renderSpeech();
+  updateHandoff();
   if(newImpact)animateTimeout(impact.name);
   if(finished&&!impact&&room.winner)globalThis.SanAztecWin?.play(arena,seatFor(room.winner),room.code+':'+room.match);
   else if(!finished)globalThis.SanAztecWin?.clear();
@@ -260,7 +308,7 @@
   if(previousSeats===signature)return;
   previousSeats=signature;arena.dataset.seatCount=players.length;
   const nodes=players.map((player,index)=>{
-   const angle=(index+.5)*Math.PI*2/Math.max(2,players.length)+Math.PI/2;
+   const angle=seatAngle(index,players.length);
    const x=Math.round((50+41*Math.cos(angle))*100)/100;
    const y=Math.round((67+19*Math.sin(angle))*100)/100;
    const depth=.76+.24*(y-48)/38;
@@ -270,6 +318,7 @@
    const shownHearts=Number(player.hearts)+(impact?.name===player.name?1:0);
    const out=(playing||finished)&&shownHearts===0;
    cell.classList.toggle('is-active',Boolean(playing&&player.active));
+   if(playing&&player.active)cell.setAttribute('aria-current','true');
    cell.classList.toggle('is-you',Boolean(player.you));cell.classList.toggle('is-out',out);
    cell.classList.toggle('is-winner',Boolean(finished&&room.winner===player.name));
    const img=document.createElement('img');img.src='./assets/aztec/rider.svg';img.alt='';img.width=64;img.height=88;img.className='az-rider';
@@ -424,7 +473,7 @@
  modal.addEventListener('pointercancel',()=>{backdropPointer=false});
  modal.addEventListener('click',e=>{const close=backdropPointer&&isBackdrop(e);backdropPointer=false;if(close)goHome(e)});
  modal.addEventListener('close',()=>{
-  backdropPointer=false;clearSpeech();
+  backdropPointer=false;clearSpeech();clearHandoff();lastFuseTurn=null;
   clearTimeout(pollId);clearInterval(clockTicker);clearTimeout(impactTimer);impact=null;epoch++;
   globalThis.SanAztecWin?.clear();
   globalThis.SanAztecArrival?.update(null);
