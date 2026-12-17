@@ -36,7 +36,7 @@
  function ready(img){return img?.complete&&img.naturalWidth>0}
  function preload(phase){
   const p=art[phase];
-  return {p,plate:pic('./assets/art/'+p.plate),join:p.join?pic('./assets/art/'+p.join):null,route:pic('./assets/aztec/'+p.route),court:pic('./assets/aztec/courtyard.svg?v=ground-1'),front:pic('./assets/aztec/jungle-foreground.svg')};
+  return {p,plate:pic('./assets/art/'+p.plate),join:p.join?pic('./assets/art/'+p.join):null,route:pic('./assets/aztec/'+p.route),court:pic('./assets/aztec/courtyard.svg?v=quiet-1'),front:pic('./assets/aztec/jungle-foreground.svg')};
  }
  if(!media.matches)preload(phaseAt());
  function clear(reset=true){
@@ -76,8 +76,8 @@
    const courtW=Math.max(w*.65,(arena?.width||cw)*w/cw);
    const courtLeft=Math.max(0,(arena?.left||0)*w/cw);
    const end=courtX-courtLeft;
-   // Ease away from Hepner Hall, roll past the city, then ease into the entrance.
-   const k=smooth(p);
+   // Roll away gently, get through the city sooner, then ease in under the canopy.
+   const k=smooth(1-Math.pow(1-p,1.65));
    const cam=lerp(start,end,k);
    const tile=bridgeX-cam;
    const court=courtX-cam;
@@ -85,8 +85,19 @@
    sky.addColorStop(0,scenes.p.sky[0]);sky.addColorStop(1,scenes.p.sky[1]);ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
    if(ready(scenes.plate)){ctx.drawImage(scenes.plate,-cam,top,bridgeX,destH);if(ready(scenes.join))ctx.drawImage(scenes.join,1216*scale-cam,top,464*scale,destH)}
    // Every plate is placed in the same world, with its road edge exactly on the rail.
-   if(ready(scenes.route))ctx.drawImage(scenes.route,tile,rail-h*.78,bridgeWidth+2,h);
-   else if(tile<w){ctx.fillStyle='#28372f';ctx.fillRect(tile,0,bridgeWidth+2,h)}
+   if(ready(scenes.route)){
+    const seam=Math.round(tile),overlap=Math.round(clamp(w*.075,28,64));
+    const drawRoute=()=>ctx.drawImage(scenes.route,seam-overlap,rail-h*.78,bridgeWidth+overlap+3,h);
+    // Feather only the *moving junction*: both pixel plates stay visible in one shot.
+    // The clipped columns remain crisp, and prevent a full-screen dissolve.
+    if(seam>0&&seam-overlap<w){
+     for(let i=0;i<8;i++){
+      const l=seam-overlap+Math.floor(i*overlap/8),r=seam-overlap+Math.floor((i+1)*overlap/8);
+      ctx.save();ctx.beginPath();ctx.rect(l,0,r-l,h);ctx.clip();ctx.globalAlpha=smooth((i+1)/8);drawRoute();ctx.restore();
+     }
+    }
+    if(seam<w){ctx.save();ctx.beginPath();ctx.rect(Math.max(0,seam),0,w-Math.max(0,seam),h);ctx.clip();drawRoute();ctx.restore()}
+   }else if(tile<w){ctx.fillStyle='#28372f';ctx.fillRect(tile,0,bridgeWidth+2,h)}
    if(court<w)cover(ctx,scenes.court,court,0,Math.max(courtW,w-court+2),h);
    // Streetcar rails stay level through all images while the ties move under the coach.
    ctx.fillStyle=scenes.p.land;ctx.fillRect(0,rail+10,w,h-rail-10);
@@ -95,7 +106,7 @@
    ctx.fillStyle=phase==='Day'?'#ecb78c':'#dcb3a0';ctx.fillRect(0,rail+2,w,2);
    ctx.fillStyle='#644a62';ctx.fillRect(0,rail+8,w,2);
    if(ready(scenes.front)&&tile<=w&&court>=0){
-    const shift=tile+bridgeWidth*.43-(p-.62)*w*.10;
+    const shift=tile+bridgeWidth*.35-(p-.46)*w*.18;
     ctx.save();ctx.beginPath();ctx.rect(shift,0,Math.max(0,court-shift),h);ctx.clip();
     ctx.drawImage(scenes.front,shift,rail-h*.78,bridgeWidth*.68,h);ctx.restore();
    }
