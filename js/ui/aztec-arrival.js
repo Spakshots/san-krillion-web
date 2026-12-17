@@ -140,49 +140,60 @@
   let n=Math.imul(x|0,0x85ebca6b)^0x9e3779b9;n=Math.imul(n^(n>>>16),0xc2b2ae35);
   return ((n^(n>>>13))>>>0)/4294967296;
  }
- // Cache one tile per palette; its pixel speckle and paving slabs travel
- // at ground speed instead of sticking to the viewport or flickering.
- const floorTiles=new Map();
- function floorTile(phase,palette){
-  if(floorTiles.has(phase))return floorTiles.get(phase);
-  const tile=document.createElement('canvas');tile.width=360;tile.height=148;
-  const c=tile.getContext('2d');c.fillStyle=palette.land;c.fillRect(0,0,tile.width,tile.height);
-  for(let band=0;band<5;band++){
-   const y=Math.round(10+band*band*8.65),off=(band%2)*27;
-   c.fillStyle=palette.grit[1];c.globalAlpha=.31;c.fillRect(0,y,tile.width,1);
-   for(let x=-60+off;x<400;x+=60){
-    const n=(x+90)*17+band;const edge=x+Math.floor(seeded(n)*15);
-    c.fillRect(edge,y,1,Math.max(2,Math.round(2+band*.9)));
-    c.fillStyle=palette.grit[0];c.fillRect(edge+1,y-1,20+band*5,1);c.fillStyle=palette.grit[1];
+ const rgb=v=>'rgb('+v.map(Math.round).join(',')+')';
+ const mixRGB=(a,b,t)=>a.map((x,i)=>lerp(x,b[i],t));
+ function paintSky(ctx,phase,w,h){
+  const knots=phase==='Day'?[[18,142,224],[109,205,249],.68]:phase==='Sunset'?[[100,67,156],[248,158,170],.58]:[[10,18,41],[36,52,91],.58];
+  for(let y=0;y<h;y+=3){
+   ctx.fillStyle=rgb(mixRGB(knots[0],knots[1],smooth(y/(h*knots[2]))));
+   ctx.fillRect(0,y,w,3);
+  }
+ }
+ function paintPlatform(ctx,phase,cam,rail,w,h){
+  const span=Math.max(1,h-rail), daylight=phase==='Day'?1:phase==='Sunset'?.66:0;
+  for(let y=Math.floor(rail);y<h;y+=2){
+   const d=clamp((y-rail)/span);
+   const dark=[87-35*d,61-25*d,77-20*d],light=[148-35*d,120-27*d,106-17*d];
+   const warm=[131-48*d,84-27*d,85-20*d];
+   ctx.fillStyle=rgb(mixRGB(mixRGB(dark,light,daylight),warm,phase==='Sunset'?.65:0));
+   ctx.fillRect(0,y,w,2);
+  }
+  for(let ring=1;ring<=5;ring++){
+   const f=(ring/5)**1.45,y=rail+span*f;
+   ctx.fillStyle='rgba(30,16,28,'+(.07+f*.11)+')';ctx.fillRect(0,Math.round(y),w,1);
+   for(let col=-5;col<=5;col++){
+    const pitch=21+f*23,x=w*.5+col*pitch-((cam*.25)%pitch);
+    ctx.fillStyle='rgba(28,17,27,.11)';ctx.fillRect(Math.round(x),Math.round(y+1),1,Math.max(2,Math.ceil(span*.042*f)));
    }
   }
-  for(let i=0;i<310;i++){
-   const x=Math.floor(seeded(i*5+97)*tile.width),y=Math.floor(seeded(i*7+113)*tile.height);
-   const w=Math.round(1+seeded(i*13+44)*(2+y/28)),h=seeded(i*19)>.79?2:1;
-   c.fillStyle=palette.grit[i%4];c.globalAlpha=.28+seeded(i*11)*.31;c.fillRect(x,y,w,h);
+ }
+ function paintTrack(ctx,phase,cam,rail,w,h,compact){
+  const day=phase==='Day'?1:phase==='Sunset'?.66:0;
+  const box=(x,y,a,b,fill)=>{ctx.fillStyle=fill;ctx.fillRect(Math.round(x),Math.round(y),Math.ceil(a),Math.ceil(b))};
+  if(!compact)box(0,rail+11,w,h-rail+2,rgb(mixRGB([65,41,58],[126,102,94],day)));
+  box(0,rail+1,w,12,rgb(mixRGB([95,62,77],[172,137,116],day)));
+  for(let x=-32-(cam%13);x<w+32;x+=13){
+   box(x,rail+1,6,12,'#5d3a4c');box(x,rail+4,5,1,'#ca9979');
   }
-  c.globalAlpha=1;floorTiles.set(phase,tile);return tile;
+  box(0,rail+2,w,2,day>.5?'#ecb78c':'#dcb3a0');box(0,rail+8,w,2,day>.5?'#644a62':'#6b4a64');
+  for(let j=0;j<90;j++){
+   const span=w*1.3,x=((seeded(j+29)*span-cam*.94)%span+span)%span;
+   const y=rail+19+seeded(j+12)*(h-rail-18);
+   if(x<w)box(x,y,2+seeded(j+6)*9,1+seeded(j+150),j%5?'#e5a99322':'#31152e44');
+  }
  }
- function paintFloor(ctx,phase,palette,cam,rail,w,h){
-  const tile=floorTile(phase,palette),y=Math.round(rail+10),off=Math.round(cam*.92)%tile.width;
-  ctx.fillStyle=palette.land;ctx.fillRect(0,y,w,h-y);
-  for(let x=-off;x<w;x+=tile.width)for(let row=y;row<h;row+=tile.height){ctx.drawImage(tile,x,row)}
- }
- // Sample the same rendered scene the landing page uses. It includes the
- // settled platform, parked coach, filtered artwork and real DPR/crop.
- function paintHomeHandoff(ctx,canvas,w,h,alpha){
-  if(alpha<=0)return;
-  const home=document.getElementById('mesa-world');
-  if(!home?.width||!home.height||home.dataset.scenePlate==='loading'||!home.dataset.scenePlate)return;
-  const a=canvas.getBoundingClientRect(),b=home.getBoundingClientRect();
-  if(!a.width||!a.height||!b.width||!b.height)return;
-  ctx.save();
-  ctx.globalAlpha=alpha;
-  const filter=getComputedStyle(home).filter;
-  if('filter' in ctx&&filter&&filter!=='none')ctx.filter=filter;
-  ctx.drawImage(home,(b.left-a.left)*w/a.width,(b.top-a.top)*h/a.height,b.width*w/a.width,b.height*h/a.height);
-  ctx.restore();
-  canvas.dataset.homeSample='1';
+ // Identical home projection for the entire outbound and inbound ride.
+ // Only the track's horizontal camera position changes as the train moves.
+ function homeGeometry(w,h,compact,portrait,phase){
+  const native=typeof MesaWorld!=='undefined'?MesaWorld.homeGeometry?.(w,h,{compact,portrait,phase}):null;
+  if(native)return {rail:native.rail,anchor:native.anchor??w*.5,destH:native.destH,top:native.top??native.offsetY,
+   view:native.view??native.span,srcX:native.srcX};
+  const rail=h*(.67+(portrait?.028:0)),anchor=w*.5;
+  const mobileH=h*.60,sunset=phase==='Sunset';
+  const destH=compact?(sunset?Math.max(mobileH,rail/.872)*(portrait?.76:1):mobileH):Math.max(rail/.872,w*450/1080);
+  const top=rail-.872*destH, mobileView=Math.min(920,w/Math.max(w/920,h*.56/450));
+  const view=compact?mobileView*mobileH/destH:w*450/destH;
+  return {rail,anchor,destH,top,view,srcX:Math.round(clamp(540-view*.5,0,3392-view))};
  }
  function run(canvas,scenes,phase,started,initialElapsed,reverse=false){
   const ctx=canvas.getContext('2d',{alpha:false});
@@ -197,30 +208,33 @@
    const compact=matchMedia('(pointer:coarse) and (max-width:950px)').matches;
    const portrait=compact&&cw<=560&&ch>cw;
    const px=cw<690?1.50:2.16;
-   const w=Math.max(195,Math.round(cw/px)),h=Math.max(220,Math.round(ch/px));
+   const home=document.getElementById('mesa-world');
+   const w=home?.dataset.scenePlate?home.width:Math.max(195,Math.round(cw/px));
+   const h=home?.dataset.scenePlate?home.height:Math.max(220,Math.round(ch/px));
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
    ctx.imageSmoothingEnabled=false;
-   const rideRail=portrait?.808:.78;
-   const settle=reverse?smooth(p/.23):1;
-   const rail=h*lerp(.67+(portrait?.028:0),rideRail,settle);
+   const {rail,anchor,destH,top,view,srcX}=homeGeometry(w,h,compact,portrait,phase);
    canvas.dataset.railY=rail.toFixed(2);
-   // The start uses the same home viewport projection and source coordinates as Daily.
-   const mobileH=h*.77, sunset=phase==='Sunset';
-   const rideDestH=sunset?Math.max(mobileH,rail/.872)*(portrait?.76:1):mobileH;
-   const homeDestH=sunset?Math.max(h*.60,rail/.872)*(portrait?.76:1):h*.60;
-   const destH=compact?lerp(homeDestH,rideDestH,settle):Math.max(rail/.872,w*450/1080);
-   const top=rail-.872*destH, mobileView=Math.min(920,w/Math.max(w/920,h*.56/450));
-   const view=compact?lerp(mobileView,mobileView*mobileH/destH,settle):w*450/destH,scale=w/view;
-   const start=clamp(540-view/2,0,3392-view)*scale;
-   const cityW=3392*scale;
+   canvas.dataset.coachY=String(Math.round(rail-2));
+   const plate=typeof MesaWorld!=='undefined'?MesaWorld.homePlate?.(phase):null;
+   const source=plate?.naturalWidth?(plate.source||plate):scenes.plate;
+   const scale=w/view, pixelWidth=source?.naturalWidth||source?.width||3392;
+   const start=srcX*scale,cityW=pixelWidth*scale;
    // Keep the same city plate running underneath the whole shot. Jungle is
    // transparent foliage and changing light, not a second opaque backdrop.
    const k=smooth(1-Math.pow(1-p,2.12));
    const end=Math.min(cityW-w,start+w*(portrait?2.65:1.95));
    const cam=lerp(start,end,k);
-   const sky=ctx.createLinearGradient(0,0,0,h*.58);
-   sky.addColorStop(0,scenes.p.sky[0]);sky.addColorStop(1,scenes.p.sky[1]);ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
-   if(ready(scenes.plate))ctx.drawImage(scenes.plate,-cam,top,cityW,destH);
+   paintSky(ctx,phase,w,h);
+   if(compact)paintPlatform(ctx,phase,cam-start,rail,w,h);
+   if(portrait&&phase==='Sunset'&&top>0){
+    const cap=ctx.createLinearGradient(0,0,0,Math.round(top));
+    cap.addColorStop(0,'#64439c');cap.addColorStop(1,'#67469d');ctx.fillStyle=cap;ctx.fillRect(0,0,w,Math.round(top));
+   }
+   if(plate?.naturalWidth||ready(scenes.plate)){
+    ctx.drawImage(source,cam/scale,0,view,plate?.naturalHeight||scenes.plate.naturalHeight,0,Math.round(top),w,Math.ceil(destH));
+    if(plate?.foreground)ctx.drawImage(plate.foreground.source||plate.foreground,cam/scale,0,view,plate.foreground.naturalHeight||plate.foreground.height||450,0,Math.round(top),w,Math.ceil(destH));
+   }
    // One short blend swaps just the world art. Rail, ground and trolley
    // remain continuous. No front leaves, color wash, gates, or screen masks.
    const jungleMix=smooth((elapsed-250)/660);
@@ -228,19 +242,14 @@
     ctx.save();ctx.globalAlpha=jungleMix;
     cover(ctx,scenes.jungle,-w*.12*k,0,w*1.15,h);ctx.restore();
    }
-   // Streetcar rails stay level through all images while the ties move under the coach.
-   paintFloor(ctx,phase,scenes.p,cam,rail,w,h);
-   ctx.fillStyle=phase==='Day'?'#a98876':'#806267';ctx.fillRect(0,rail,w,12);
-   for(let x=-(cam%13);x<w;x+=13){ctx.fillStyle='#563648';ctx.fillRect(x,rail+1,6,10);ctx.fillStyle='#c39073';ctx.fillRect(x,rail+3,5,1)}
-   ctx.fillStyle=phase==='Day'?'#ecb78c':'#dcb3a0';ctx.fillRect(0,rail+2,w,2);
-   ctx.fillStyle='#644a62';ctx.fillRect(0,rail+8,w,2);
+   // Shared height for the track and coach; horizontal travel only.
+   paintTrack(ctx,phase,cam-start,rail,w,h,compact);
    const coachX=p<.22?lerp(.5,.60,smooth(p/.22)):p<.62?lerp(.60,.69,(p-.22)/.4):p<.82?lerp(.69,.80,(p-.62)/.20):lerp(.80,1.13,((p-.82)/.18)**1.2);
-   const coachWidth=140,coachHeight=coachWidth*65/142;
-   canvas.dataset.coachX=(coachX*w).toFixed(2);
-   if(reverse&&typeof MesaWorld!=='undefined'&&MesaWorld.shareCoach){
-    MesaWorld.shareCoach(ctx,Math.round(coachX*w),Math.round(rail-2),1);
-   }else if(ready(scenes.coach))ctx.drawImage(scenes.coach,Math.round(coachX*w-coachWidth*.5),Math.round(rail+lerp(2,5,settle)-coachHeight),coachWidth,coachHeight);
-   if(reverse)paintHomeHandoff(ctx,canvas,w,h,smooth((.16-p)/.16));
+   const coachWidth=142,coachHeight=65,coachCenter=Math.round(anchor+(coachX-.5)*w),coachY=Math.round(rail-2);
+   canvas.dataset.coachX=String(coachCenter);
+   if(typeof MesaWorld!=='undefined'&&MesaWorld.shareCoach){
+    MesaWorld.shareCoach(ctx,coachCenter,coachY,1);
+   }else if(ready(scenes.coach))ctx.drawImage(scenes.coach,coachCenter-70,coachY-57,coachWidth,coachHeight);
    if(!reverse&&layer===canvas&&elapsed>=cutoff-revealLead)fadeToArena();
    if(reverse?t<2100:p<1)raf=requestAnimationFrame(frame);
   }

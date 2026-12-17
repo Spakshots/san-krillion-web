@@ -16,15 +16,15 @@
   const previous=running.get(view);
   previous?.forEach(animation=>animation.cancel());
   const sequence=[
-   ['.scene-kicker',0],['.selectable-wordmark',42],['.scene-description',87],
-   ['#board-form',124],['.az-launch',154],['.scene-under .scene-how',178],['.scene-credits',232]
+   ['.scene-kicker',0],['.selectable-wordmark',68],['.scene-description',154],
+   ['#board-form',209],['.az-launch',255],['.scene-under .scene-how',289],['.scene-credits',385]
   ];
   const anims=sequence.flatMap(([sel,delay])=>[...view.querySelectorAll(sel)].map((element,index)=>
    element.animate([
-    {opacity:0,translate:'0 7px',scale:.968},
-    {opacity:1,translate:'0 -1px',scale:1.016,offset:.72},
+    {opacity:0,translate:'0 16px',scale:.855},
+    {opacity:1,translate:'0 -3px',scale:1.058,offset:.64},
     {opacity:1,translate:'0 0',scale:1}
-   ],{duration:230,delay:delay+index*16,easing:'cubic-bezier(.18,.71,.27,1)',fill:'backwards'})
+   ],{duration:345,delay:delay+index*23,easing:'cubic-bezier(.18,.71,.27,1)',fill:'backwards'})
   ));
   running.set(view,anims);
   return true;

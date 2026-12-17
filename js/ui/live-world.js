@@ -10,26 +10,26 @@ function loadPlate(file){
  if(!sceneImages.has(file)){const image=new Image();image.src='./assets/art/'+file;sceneImages.set(file,image)}
  return sceneImages.get(file);
 }
-function currentPlate(){
- const base=loadPlate(plates[phase]);
+function currentPlate(light=phase){
+ const base=loadPlate(plates[light]);
  // The night plate includes its sky mask and route seam. A partially loaded
  // mask can no longer paint over an unready landmark on either viewport.
- if(phase==='Night'){
+ if(light==='Night'){
   if(base.naturalWidth)return base;
   const plain=loadPlate(plates.Sunset);
   return plain.naturalWidth?plain:pendingPlate;
  }
  if(!base.naturalWidth)return pendingPlate;
- const join=loadPlate(phase==='Day'?'route-join-day.webp':'route-join-sunset.webp');
- const cached=atlases.get(phase);
+ const join=loadPlate(light==='Day'?'route-join-day.webp':'route-join-sunset.webp');
+ const cached=atlases.get(light);
  if(cached&&(cached.joined||!join.naturalWidth))return cached;
  const scene=document.createElement('canvas');scene.width=base.naturalWidth;scene.height=base.naturalHeight;
  const paint=scene.getContext('2d');paint.drawImage(base,0,0);
  if(join.naturalWidth)paint.drawImage(join,1216,0);
- if(phase==='Day')liftDaySky(paint,scene.width,scene.height);
- const foreground=phase==='Sunset'?separateSunsetClouds(paint,scene.width,scene.height):null;
+ if(light==='Day')liftDaySky(paint,scene.width,scene.height);
+ const foreground=light==='Sunset'?separateSunsetClouds(paint,scene.width,scene.height):null;
  const plate={source:scene,foreground,naturalWidth:scene.width,naturalHeight:scene.height,joined:!!join.naturalWidth};
- atlases.set(phase,plate);
+ atlases.set(light,plate);
  return plate;
 }
 // Keep the painted landmarks, but let one continuous sky show through the
@@ -699,6 +699,23 @@ function tracksideMarkers(anchor,rail){
  c.restore();
 }
 
+// Single projection for the Daily platform and both Aztec journeys.
+function sceneProjection(width,height,{compact=false,portrait=false,light=phase,mix=1,home=true,sourceW=3392,sourceH=450,trip=0}={}){
+ const rail=height*(lerp(.78,.67,mix)+(portrait?.028*mix:0));
+ const mobileH=height*lerp(.77,.60,mix);
+ const sunsetSkyBuffer=portrait&&home&&light==='Sunset';
+ const destH=compact?(light==='Sunset'?Math.max(mobileH,rail/.872)*(sunsetSkyBuffer?.76:1):mobileH):Math.max(rail/.872,width*sourceH/1080);
+ const top=rail-.872*destH;
+ const softView=lerp(800,920,mix);
+ const mobileView=Math.min(softView,width/Math.max(width/softView,height*.56/450));
+ const view=compact?mobileView*mobileH/destH:width*sourceH/destH;
+ const srcX=Math.round(clamp(540-view*.5+clamp(trip/3500)*(sourceW-1080),0,sourceW-view));
+ return {rail,anchor:width*.5,destH,top,view,srcX,scale:width/view,sunsetSkyBuffer};
+}
+function homeGeometry(width,height,{compact=false,portrait=false,phase:light=phase}={}){
+ const plate=currentPlate(light);
+ return sceneProjection(width,height,{compact,portrait,light,sourceW:plate.naturalWidth||3392,sourceH:plate.naturalHeight||450});
+}
 function frame(ts){
  if(ts>nextTime){
   phase=previewSunset?'Sunset':sceneTime(new Date());
@@ -720,30 +737,17 @@ function frame(ts){
  if(ts-at<(rolling||burst||arrivalAt!==null||starting||mode==='home'&&!mq.matches?20:60))return;at=ts;
  sky(ts);syncSkyEdge();
  if(phase==='Day')paintDayClouds(mq.matches?0:ts/1000);
- const mobile=compactScene(),anchor=w*.50;
- const phonePortrait=mobile&&innerWidth<=560&&innerHeight>innerWidth;
- const rail=h*(lerp(.78,.67,mixView)+(phonePortrait?.028*mixView:0));
- const current=currentPlate();
- // Phone geometry is unchanged. On a laptop project the whole artwork from the
- // viewport's top edge, pinning its ground line to the trolley track.
- const sourceH=current.naturalHeight||450;
- const mobileH=h*lerp(.77,.60,mixView);
- // The sunset plate has its own painted sky. Keep it behind the entire
- // viewport instead of dropping its top edge into a mismatched sky stripe.
- const sunsetFit=Math.max(mobileH,rail/.872);
- const sunsetSkyBuffer=phonePortrait&&mode==='home'&&phase==='Sunset';
- const destH=mobile?(phase==='Sunset'?sunsetFit*(sunsetSkyBuffer?.76:1):mobileH):Math.max(rail/.872,w*sourceH/1080);
- const top=rail-.872*destH;let scenery=null;
+ const mobile=compactScene(),phonePortrait=mobile&&innerWidth<=560&&innerHeight>innerWidth,current=currentPlate();
+ const {rail,anchor,destH,top,view,srcX,sunsetSkyBuffer}=sceneProjection(w,h,{
+  compact:mobile,portrait:phonePortrait,light:phase,mix:mixView,home:mode==='home',
+  sourceW:current.naturalWidth||3392,sourceH:current.naturalHeight||450,trip:distance
+ });
+ let scenery=null;
  canvas.dataset.artTop=current.naturalWidth?String(Math.max(0,Math.round(top))):'loading';
  canvas.dataset.sceneFit=sunsetSkyBuffer?'short-hall-v3':'standard';
  if(mobile)paintPlatform(rail);
  if(current.naturalWidth){
-  const aw=current.naturalWidth,ah=current.naturalHeight;
-  const softView=lerp(800,920,mixView);
-  const mobileView=Math.min(softView,w/Math.max(w/softView,h*.56/450));
-  const view=mobile?mobileView*mobileH/destH:w*ah/destH;
-  const pos=clamp(distance/3500);
-  const srcX=Math.round(clamp(540-view*.5+pos*(aw-1080),0,aw-view));
+  const ah=current.naturalHeight;
   function layer(img,alpha){
    if(!img.naturalWidth||alpha<=0)return;
    c.globalAlpha=alpha;
@@ -846,5 +850,5 @@ function shareCoach(ctx,x,y,scale){
  const shape=(points,color)=>{ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=color;ctx.fill()};
  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);coach(0,0,false,0,ctx,rect,shape,0);ctx.restore();
 }
-return {to,shareCoach,arrive(bell){if(!mq.matches){arrivalAt=performance.now();arrivalBell=typeof bell==='function'?bell:null}},depart(){if(!mq.matches)departureAt=performance.now()},view(v){const previous=mode;mode=v;if(v==='home'){if(previous!=='home')fillArrivalSeats();burst=null;departureAt=null}else{arrivalAt=null;arrivalBell=null;platformReadyAt=null;resetWalkerDrag()}},isMoving:()=>!!motion,feedback(points,ink,score){burst={points,ink,score,at:performance.now()}}};
+return {to,shareCoach,homeGeometry,homePlate:currentPlate,arrive(bell){if(!mq.matches){arrivalAt=performance.now();arrivalBell=typeof bell==='function'?bell:null}},depart(){if(!mq.matches)departureAt=performance.now()},view(v){const previous=mode;mode=v;if(v==='home'){if(previous!=='home')fillArrivalSeats();burst=null;departureAt=null}else{arrivalAt=null;arrivalBell=null;platformReadyAt=null;resetWalkerDrag()}},isMoving:()=>!!motion,feedback(points,ink,score){burst={points,ink,score,at:performance.now()}}};
 })();

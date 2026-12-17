@@ -26,7 +26,8 @@
  countdownMessage.innerHTML='<span class="az-visually-hidden">Match starts in</span><strong>5</strong>';
  modal.append(countdownMessage);
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
- let timedSnapshot=null,snapshotAt=0,clockTicker=0,lastCountdownDigit='',impact=null,impactTimer=0,seenCue='';
+ const COUNTDOWN_MS=5000,TRAVEL_MS=3000;
+ let timedSnapshot=null,snapshotAt=0,clockTicker=0,lastCountdownDigit='',prepClock=null,impact=null,impactTimer=0,seenCue='';
  let speechTimer=0,speechSending=false,queuedSpeech=null,localSpeech=null,speechSeq=Date.now();
  const $=(selector,base=document)=>base.querySelector(selector);
  const stored=(storage,k)=>{try{return storage===localStorage?localStorage.getItem(k):sessionStorage.getItem(k)}catch{return null}};
@@ -111,21 +112,53 @@
   if(connection.textContent!==msg)connection.textContent=msg;
   connection.hidden=!msg;
  }
+ function updatePrepClock(){
+  if(!isPlaying(room?.phase)||!(Number(room.boardingMs)>0)){prepClock=null;return}
+  const key=room.code+':'+room.match;
+  const boarding=Math.min(TRAVEL_MS+COUNTDOWN_MS,Number(room.boardingMs));
+  // Anchor the display once to the match's remaining prep time, not each poll.
+  if(prepClock?.key!==key){
+   prepClock={key,end:snapshotAt+boarding,started:false};
+   lastCountdownDigit='';
+  }
+  // If the first response was substantially delayed, authoritative arrival
+  // can shorten the unseen travel phase, but never retime a visible digit.
+  if(!prepClock.started&&Number(room.countdownMs)>0&&!(Number(room.travelMs)>0)&&
+     prepClock.end-snapshotAt>COUNTDOWN_MS+500){
+   prepClock.end=snapshotAt+Math.min(COUNTDOWN_MS,Number(room.countdownMs));
+  }
+ }
+ function showPrep(now){
+  const remaining=prepClock?prepClock.end-now:0;
+  const travel=!!prepClock&&!prepClock.started&&remaining>COUNTDOWN_MS;
+  const show=!!prepClock&&!travel&&remaining>0;
+  if(show)prepClock.started=true;
+  modal.classList.toggle('az-boarding',travel);
+  modal.classList.toggle('az-counting',!!prepClock&&!travel);
+  boardingMessage.hidden=!travel||!motion.matches;
+  countdownMessage.hidden=!show;
+  const courtyard=q('.az-courtyard');
+  courtyard.hidden=!(isPlaying(room?.phase)||isFinished(room?.phase))||(travel&&motion.matches);
+  if(travel)courtyard.setAttribute('aria-hidden','true');else courtyard.removeAttribute('aria-hidden');
+  if(!show)return null;
+  // Never show the eight-second ride-plus-countdown total as a number.
+  return String(Math.min(5,Math.max(1,Math.ceil(remaining/1000))));
+ }
  function tickClock(){
   if(!modal.open||!room)return;
   syncAnswerControls();
-  const elapsed=Math.max(0,performance.now()-snapshotAt);
-  if(!countdownMessage.hidden){
-   const n=String(Math.max(1,Math.ceil((Number(room.countdownMs)-elapsed)/1000)));
+  const now=performance.now(),elapsed=Math.max(0,now-snapshotAt);
+  const n=showPrep(now);
+  if(n!==null){
    const c=countdownMessage.querySelector('strong');
    const head=q('.az-guardian img').getBoundingClientRect(), frame=modal.getBoundingClientRect();
    const artTop=head.bottom-Math.min(head.height,head.width*224/160);
    countdownMessage.style.top=Math.max(12,Math.round(artTop-frame.top-countdownMessage.offsetHeight-12))+'px';
    if(lastCountdownDigit!==n){
-    const firstDigit=!lastCountdownDigit;lastCountdownDigit=n;c.textContent=n;
+    lastCountdownDigit=n;c.textContent=n;
     if(!motion.matches&&c.animate){
      c.getAnimations().forEach(a=>a.cancel());
-     c.animate([{scale:.68,opacity:.52},{scale:1.15,opacity:1,offset:.60},{scale:1,opacity:1}],{duration:320,delay:firstDigit?115:0,easing:'cubic-bezier(.19,.74,.29,1)',fill:'both'});
+     c.animate([{scale:.68,opacity:.52},{scale:1.15,opacity:1,offset:.60},{scale:1,opacity:1}],{duration:285,easing:'cubic-bezier(.19,.74,.29,1)',fill:'both'});
     }
    }
   }else lastCountdownDigit='';
@@ -214,13 +247,8 @@
   const inMatch=!!room&&isPlaying(room.phase),finished=!!room&&isFinished(room.phase);
   const boarding=inMatch&&Number(room?.boardingMs)>0;
   modal.classList.toggle('az-ride-open',inMatch||finished);
-  const travel=boarding&&Number(room?.travelMs??room?.boardingMs)>0;
-  modal.classList.toggle('az-boarding',travel);
-  modal.classList.toggle('az-counting',boarding&&!travel);
-  boardingMessage.hidden=!travel||!motion.matches;
-  countdownMessage.hidden=!(boarding&&!travel);
-  q('.az-courtyard').hidden=(!inMatch&&!finished)||(travel&&motion.matches);
-  if(travel)q('.az-courtyard').setAttribute('aria-hidden','true');else q('.az-courtyard').removeAttribute('aria-hidden');
+  updatePrepClock();
+  showPrep(performance.now());
   q('.az-game').hidden=!inMatch||boarding;
   if(!inMatch||boarding){
    q('.az-turn-controls').hidden=true;q('#az-answer').disabled=true;
@@ -536,7 +564,7 @@
  modal.addEventListener('click',e=>{const close=backdropPointer&&isBackdrop(e);backdropPointer=false;if(close)goHome(e)});
  modal.addEventListener('close',()=>{
   clearTimeout(copyFeedbackTimer);q('#az-copy-feedback').textContent='';
-  backdropPointer=false;syncing=false;pendingSync=false;clearSpeech();clearHandoff();lastFuseTurn=null;
+  backdropPointer=false;syncing=false;pendingSync=false;prepClock=null;clearSpeech();clearHandoff();lastFuseTurn=null;
   clearTimeout(pollId);clearInterval(clockTicker);clearTimeout(impactTimer);impact=null;epoch++;activePoll?.abort();
   globalThis.SanAztecWin?.clear();
   globalThis.SanAztecGuardian?.stop();
