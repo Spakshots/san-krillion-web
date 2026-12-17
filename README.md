@@ -6,14 +6,17 @@ An unofficial seven-stop SDSU trivia game. Your trolley starts at Hepner Hall. R
 
 | Path | What's there |
 | --- | --- |
-| `index.html` | GitHub Pages entry point |
+| `index.html` | Homepage and GitHub Pages entry point |
+| `pages/game/` | Additional game screens |
+| `pages/shared/` | Share-link pages and previews |
+| `pages/site/` | Search metadata |
 | `css/` | Game styling, responsive layout, and animations |
 | `js/core/` | Game flow, answer matching, scene rendering, sound, and hosting configuration |
 | `js/data/` | Trivia banks, accepted answers, sources, and daily rotation |
 | `js/ui/` | Icons and the scorecard answer explorer |
 | `assets/art/`, `assets/audio/`, `assets/fonts/` | Artwork, audio references, fonts, and credits |
 
-To preview, run `python3 -m http.server 8000` from the repository root and open http://localhost:8000. No build step is needed. GitHub Pages publishes from `main` at `/ (root)`.
+GitHub Pages builds from `main` at the root. Files under `pages/` declare their existing public URLs in front matter. To preview the complete site, build with GitHub Pages Jekyll and serve the output. For a homepage-only preview, run `python3 -m http.server 8000` from the repository root.
 
 The game runs in the browser. The shared scoreboard uses a separate endpoint configured in `js/core/host-config.js`; nickname and score are posted, and guesses are not sent to the leaderboard.
 

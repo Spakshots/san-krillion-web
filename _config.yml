@@ -1,0 +1,8 @@
+# GitHub Pages builds from main. Keep the established public URLs in page front matter.
+theme: null
+readme_index:
+  enabled: false
+optional_front_matter:
+  remove_originals: false
+relative_links:
+  enabled: false
