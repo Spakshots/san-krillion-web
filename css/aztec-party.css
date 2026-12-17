@@ -117,10 +117,16 @@
 .az-game .az-stage{background:#251722f0;border:1px solid #f3c6a7;border-radius:8px;box-shadow:0 3px 0 #140b14;padding:.73rem 1rem}
 .az-game .az-stage h3{font:700 clamp(1rem,2.5vw,1.55rem)/1.21 "Plex Readout",monospace;min-height:0}
 .az-game .az-stage .az-turn{margin:.35rem 0 0}
-.az-answer-dock{grid-row:3;width:min(calc(100vw - 44px),56vw,1160px);max-width:100%;pointer-events:auto}
+.az-answer-dock{position:relative;grid-row:3;width:min(calc(100vw - 44px),56vw,1160px);max-width:100%;pointer-events:auto}
 .az-answer-dock .az-event,.az-match-status .az-status{margin:.35rem 0 0}.az-answer-dock #az-used-panel{margin-top:.35rem}
 .az-answer-dock #az-used-panel summary{cursor:pointer;font-size:.78rem;color:#ffd8c0}
-.az-answer-dock .az-answers{max-height:56px}
+.az-answer-dock #az-used-panel[open] .az-answers{
+ position:absolute;z-index:2;inset-inline:0;bottom:calc(100% + .42rem);
+ max-height:min(26dvh,170px);padding:.43rem;background:#271a24f5;
+ border:1px solid #976e75;border-radius:8px;box-shadow:0 4px 0 #170d17a8;
+ overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+}
+.az-answer-dock .az-answers:focus-visible{outline:2px solid #eee3e8;outline-offset:2px}
 @media (max-width:720px){
  .az-guardian{top:67%;height:57%;width:32%}
  .az-in-match .az-control-rail{position:absolute;display:block;max-width:none;right:0;width:auto;pointer-events:none;min-height:0}
