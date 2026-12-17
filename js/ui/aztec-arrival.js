@@ -1,7 +1,7 @@
 /* Synchronized arrival animation. The server owns boarding and the first fuse. */
 (() => {
  'use strict';
- const cutoff=3000,revealLead=565,peelDuration=780,returnDuration=2150;
+ const cutoff=3000,peelDuration=1250,returnDuration=2150;
  const media=matchMedia('(prefers-reduced-motion: reduce)');
  let layer=null,active=null,raf=0,departing=null,arrivalCue=null,revealEdge=null,revealRaf=0;
  const art={Day:{plate:'world-day-clean.webp',sky:['#128ee0','#6fcfe2'],land:'#7e665e',grit:['#947a6f','#594e4b','#aa8a76','#68554f']},Sunset:{plate:'world-night-clean.webp',sky:['#693a7a','#f59a91'],land:'#65434b',grit:['#885c61','#4e3742','#ad7768','#76505a']},Night:{plate:'world-night-composed.webp',sky:['#0a1229','#24346a'],land:'#41293a',grit:['#614358','#301f31','#855b62','#4d3448']}};
@@ -71,7 +71,7 @@
  // Peel back the real jungle canvas in stepped bands. The multicolored inlay is
  // localized to the tessellated edge; the backdrop beneath is the live arena.
  // Countdown and first fuse stay server-driven.
- function fadeToArena(){
+ function fadeToArena(offset=0){
   if(!layer)return;
   const frame=layer;layer=null;departing=frame;
   const cleanup=()=>{
@@ -84,9 +84,9 @@
   };
   frame.classList.add('az-arrival-destination');pulseCourtyard();
   globalThis.SanAztecAudio?.play('peel',active);
-  animatePeel(frame,false,()=>departing===frame,cleanup);
+  animatePeel(frame,false,()=>departing===frame,cleanup,offset);
  }
- function animatePeel(frame,reverse,owns,done){
+ function animatePeel(frame,reverse,owns,done,offset=0){
   let completed=false;
   const finish=()=>{
    if(completed)return;
@@ -97,7 +97,8 @@
    done();
   };
   if(!globalThis.CSS?.supports?.('clip-path','polygon(0% 0%, 100% 0%, 100% 100%)')){
-   frame.addEventListener('animationend',finish,{once:true});setTimeout(finish,peelDuration+70);return;
+   frame.style.animationDelay=-offset+'ms';
+   frame.addEventListener('animationend',finish,{once:true});setTimeout(finish,peelDuration-offset+70);return;
   }
   frame.classList.add('az-arrival-peel');
   const ns='http://www.w3.org/2000/svg';
@@ -118,15 +119,16 @@
   }));
   frame.after(edge);
   const heights=[0,9,22,34,48,61,75,86,94,100],offsets=[-9,8,1,-5,13,4,-8,7,-6];
-  const begun=performance.now();
+  const nowStart=performance.now(),begun=nowStart-offset;
   function peel(now){
    if(!owns())return;
    const step=clamp((now-begun)/peelDuration);
    if(step>=1){finish();return;}
    // Sample the same edge, inlay, grit and opacity in the opposite order.
    const p=reverse?1-step:step;
-   const progress=1-Math.pow(1-p,1.34);
-   const xs=offsets.map((offset,i)=>Math.round(clamp(-9+progress*122+Math.sin(Math.PI*p)*offset+(i%2),0,100)*2)/2);
+   const center=100*(p-.032*Math.sin(2*Math.PI*p));
+   const zig=Math.sin(Math.PI*p);
+   const xs=offsets.map((offset,i)=>Math.round(clamp(center+zig*(offset+(i%2)),0,100)*2)/2);
    const poly=['100% 0%','100% 100%'];
    const path=[];
    for(let i=0;i<xs.length;i++){
@@ -136,16 +138,16 @@
    frame.style.clipPath='polygon('+poly.join(',')+')';
    const d='M'+path.join('L');
    for(const line of stroke)line.setAttribute('d',d);
-   edge.style.opacity=String(smooth(p*10)*smooth((1-p)*6));
+   edge.style.opacity=String(smooth(p*28)*smooth((1-p)*28));
    for(const {bit,row,i,j} of grit){
     bit.setAttribute('x',Math.max(0,xs[row]-2.2-i*.36-j*.9));
     bit.setAttribute('y',heights[row]+2+(i*7+j*4)%9);
    }
    revealRaf=requestAnimationFrame(peel);
   }
-  peel(begun);
+  peel(nowStart);
   // A backgrounded tab may lose its animation frame; never leave a blocker.
-  setTimeout(finish,peelDuration+110);
+  setTimeout(finish,peelDuration-offset+110);
  }
  function cover(ctx,img,x,y,w,h){
   if(!ready(img))return;
@@ -268,7 +270,7 @@
    if(typeof MesaWorld!=='undefined'&&MesaWorld.shareCoach){
     MesaWorld.shareCoach(ctx,coachCenter,coachY,1);
    }else if(ready(scenes.coach))ctx.drawImage(scenes.coach,coachCenter-70,coachY-57,coachWidth,coachHeight);
-   if(!reverse&&layer===canvas&&elapsed>=cutoff-revealLead)fadeToArena();
+   if(!reverse&&layer===canvas&&elapsed>=cutoff)fadeToArena(Math.max(0,elapsed-cutoff));
    if(reverse?t<2100:p<1)raf=requestAnimationFrame(frame);
   }
   frame(started);
@@ -296,17 +298,23 @@
  function update(room){
   const remaining=Number(room?.travelMs??room?.boardingMs)||0;
   if(media.matches||room?.phase!=='playing'){if(active||departing||arrivalCue)clear();return}
-  if(remaining<=0){if(layer){if(Number(room.countdownMs)>0)fadeToArena();else clear()}return}
+  const reveal=clamp(Number(room.revealMs)||0,0,peelDuration);
   const signature=String(room.code||'')+':'+String(room.match??'');
-  if(signature===active)return;
+  if(remaining<=0){
+   if(reveal>0&&departing)return;
+   if(reveal<=0){if(layer)clear();return;}
+   if(layer){fadeToArena(peelDuration-reveal);return}
+   if(signature===active)return;
+  }
+  if(signature===active&&remaining>0)return;
   clear();
-  if(remaining<150)return;
+  if(remaining<=0&&reveal<90)return;
   active=signature;
   const phase=phaseAt(),scenes=preload(phase);
   layer=document.createElement('canvas');
   layer.className='az-arrival az-arrival-world';layer.dataset.palette=phase.toLowerCase();layer.setAttribute('aria-hidden','true');
   (document.querySelector('#az-modal[open]')||document.body).append(layer);
-  run(layer,scenes,phase,performance.now(),Math.max(0,cutoff-remaining));
+  run(layer,scenes,phase,performance.now(),remaining>0?Math.max(0,cutoff-remaining):cutoff+Math.max(0,peelDuration-reveal));
  }
  media.addEventListener?.('change',()=>{if(media.matches)clear()});
  globalThis.SanAztecArrival=Object.freeze({update,home});

@@ -2,10 +2,10 @@
 .az-arrival{position:fixed;inset:0;z-index:500;width:100%;height:100%;display:block;pointer-events:none;image-rendering:pixelated}
 @media(prefers-reduced-motion:reduce){.az-arrival{display:none!important}}
 
-.az-arrival.az-arrival-destination{animation:az-reveal-courtyard 280ms ease-out both}
+.az-arrival.az-arrival-destination{animation:az-reveal-courtyard 1250ms ease-out both}
 @keyframes az-reveal-courtyard{from{opacity:1}to{opacity:0}}
 
-.az-arrival.az-arrival-return{animation:az-depart-courtyard 240ms ease-in both}
+.az-arrival.az-arrival-return{animation:az-depart-courtyard 1250ms ease-in both}
 @keyframes az-depart-courtyard{from{opacity:0}to{opacity:1}}
 
 .az-arrival-cue{position:absolute;inset:0;width:100%;height:100%;z-index:27;pointer-events:none;overflow:hidden}
@@ -28,7 +28,7 @@
 /* Retain the opacity-only animation as a browser fallback. */
 .az-arrival.az-arrival-peel{animation:none;will-change:clip-path}
 .az-arrival-peel-edge{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:501;pointer-events:none;overflow:hidden}
-.az-arrival-peel-edge{--az-inlay:clamp(19px,2.8vw,34px)}
+.az-arrival-peel-edge{--az-inlay:clamp(29px,4.25vw,52px)}
 .az-arrival-peel-edge path{fill:none;stroke-linejoin:miter;stroke-miterlimit:2;stroke-linecap:square}
 .az-peel-shadow{stroke:#19352e;stroke-width:var(--az-inlay)}
 .az-peel-jade{stroke:#299678;stroke-width:calc(var(--az-inlay) * .85)}

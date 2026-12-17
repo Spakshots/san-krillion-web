@@ -578,6 +578,10 @@ function renderRound(focusInput=false){
  window.scrollTo(0,0);
  if(s.reveal){if(s.mode!=='dev-preview')bindMissingAnswer(q.id);if(r?.points&&willWait)animateReward(r,band);if(!willWait&&!dialog.open)$('#advance').focus({preventScroll:true});return}
  const f=$('#guess-form');f.addEventListener('submit',e=>{e.preventDefault();submit()});const entry=$('#guess');entry.addEventListener('input',clearCorrection);
+ // Keep the iPad keyboard from dismissing and shifting the target before a tap's click.
+ $('#correction').addEventListener('pointerdown',e=>{
+  if(document.activeElement===entry&&e.button===0&&e.target.closest('button.suggestion'))e.preventDefault();
+ });
  entry.addEventListener('keydown',e=>{
   if(e.key==='Enter'||e.code==='NumpadEnter'){
    if(e.isComposing||e.keyCode===229)return;
@@ -661,7 +665,7 @@ function clearCorrection(){
 }
 function drawCorrection(){
  const box=$('#correction');$('#feedback').textContent='';
- box.innerHTML=suggestions.map((x,i)=>`<button type="button" class="suggestion" data-go="correct" data-day="${i}" aria-pressed="${i===chosenSuggestion}" aria-label="Select ${html(x.names[0])}; press Enter to accept">${html(x.names[0])}</button>`).join('');
+ box.innerHTML=suggestions.map((x,i)=>`<button type="button" class="suggestion" data-go="correct" data-day="${i}" data-highlighted="${i===chosenSuggestion}" aria-label="Accept ${html(x.names[0])}">${html(x.names[0])}</button>`).join('');
  box.hidden=false;
  const viewport=$('.answer-messages'),selected=box.children[chosenSuggestion];
  viewport.scrollTop=0;
@@ -692,12 +696,8 @@ function submit(){
   if(performance.now()-lastMiss>220){lastMiss=performance.now();chime('miss')}
  }
 }
-function chooseCorrection(i){
- if(!state||state.reveal||state.inTransit||!suggestions[i])return;
- chosenSuggestion=i;drawCorrection();$('#guess')?.focus({preventScroll:true});
-}
 function acceptCorrection(i){
- if(!state||state.reveal||state.inTransit||!suggestions[i])return;
+ if(!state||state.reveal||state.inTransit||!suggestions[i]||M.norm($('#guess')?.value.trim()||'')!==suggestionKey)return;
  if(state.deadline&&Date.now()>=state.deadline){lock(null,'time');return}
  lock(suggestions[i],'answer',suggestions[i].names[0]);
 }
@@ -1143,7 +1143,7 @@ $('#dialog-body').addEventListener('click',e=>{
  if(key==='rider'){editRider();return}if(key==='help'||key==='sources'){go(key);return}
  dialog.close();go(key)
 });
-$('#help').onclick=()=>info('How to play','<p><strong>Think obscure, not incorrect.</strong> Each of seven prompts has a list of valid answers. A more obscure answer earns more points and sends the trolley farther from Hepner Hall. Each point moves you 5 meters on the same track.</p><ol><li>You have 25 seconds per stop in every mode.</li><li>Type one answer and lock it in. A wrong guess doesn’t deduct time. Retry while the round clock runs. Press Enter again to use a highlighted spelling suggestion, or keep typing.</li><li>Unlimited practice has ' + availablePracticePacks().length + ' standalone seven-question rounds. Past daily rides unlock after midnight. Your replay compares with riders from that date. You can finish one replay per date on this browser. Expanded practice and older practice tickets are ranked separately. The daily picks seven distinct categories including professors. Everyone gets the same daily lineup; practice can shuffle the order. Scorecards compare the same round across all time. Your public username and score post automatically. Guesses stay on this browser. Only the first score for a round on this browser counts. Open a stop on your finished ticket to browse the answers and point values.</li></ol><p>Rarer answers move you farther. These are the ticket ranks:</p>'+rarityGuide());
+$('#help').onclick=()=>info('How to play','<p><strong>Think obscure, not incorrect.</strong> Each of seven prompts has a list of valid answers. A more obscure answer earns more points and sends the trolley farther from Hepner Hall. Each point moves you 5 meters on the same track.</p><ol><li>You have 25 seconds per stop in every mode.</li><li>Type one answer and lock it in. A wrong guess doesn’t deduct time. Retry while the round clock runs. Click or tap a spelling suggestion to use it, press Enter again to use the highlighted one, or keep typing.</li><li>Unlimited practice has ' + availablePracticePacks().length + ' standalone seven-question rounds. Past daily rides unlock after midnight. Your replay compares with riders from that date. You can finish one replay per date on this browser. Expanded practice and older practice tickets are ranked separately. The daily picks seven distinct categories including professors. Everyone gets the same daily lineup; practice can shuffle the order. Scorecards compare the same round across all time. Your public username and score post automatically. Guesses stay on this browser. Only the first score for a round on this browser counts. Open a stop on your finished ticket to browse the answers and point values.</li></ol><p>Rarer answers move you farther. These are the ticket ranks:</p>'+rarityGuide());
 $('#sources').onclick=()=>info('Sources & scoring','<p>San Krillion is a fan-made game. Rarity points are editorial estimates, not player percentages. Only answers in the curated lists are scored. Common abbreviations and accents are accepted. Near-miss spellings get a confirmation choice. The Mesa Line is an imagined trolley route through San Diego. <a href="./assets/audio/CREDITS.txt" target="_blank" rel="noopener">Sound credit</a>.</p><ul><li><a href="https://caa.sdsu.edu/curriculum/university-catalog" target="_blank" rel="noopener">SDSU University Catalog</a></li><li><a href="https://as.sdsu.edu/union/pdfs/UnionFloorPlans.pdf" target="_blank" rel="noopener">Aztec Student Union floor plans</a></li><li><a href="'+S.map+'" target="_blank" rel="noopener">SDSU Campus Directory</a></li><li><a href="'+S.places+'" target="_blank" rel="noopener">SDSU campus landmarks</a></li><li><a href="'+S.halls+'" target="_blank" rel="noopener">SDSU housing communities</a></li><li><a href="'+S.sports+'" target="_blank" rel="noopener">SDSU athletics facilities</a></li><li><a href="https://goaztecs.com/sports/hall-of-fame/roster" target="_blank" rel="noopener">Aztec Hall of Fame</a></li><li><a href="https://www.sandiegosigmachi.org/about/honors-distinctions" target="_blank" rel="noopener">Sigma Chi alumni honors</a>, <a href="https://kappadelta.org/press-releases/kappa-delta-sorority-hosts-open-house-showcase-renovated-national-headquarters-and-museum/" target="_blank" rel="noopener">Kappa Delta honorees</a>, <a href="https://www.gammaphibeta.org/gpb/5f165ad7-3f06-4276-a8b0-7efa48343bab/Carnation-and-Honor-Roll" target="_blank" rel="noopener">Gamma Phi Beta honorees</a></li><li><a href="'+S.trolley+'" target="_blank" rel="noopener">SDSU Green Line guide</a></li></ul>');
 async function share(){
  const r=result;
@@ -1217,7 +1217,7 @@ function go(id,day){
  case'depth-ticket':if(db.practiceDepthResults?.[day]){result={...db.practiceDepthResults[day],mode:'practice',pack:Number(day),edition:3,timedPractice:true};return showResults()}return stats();
  case'practice-ticket':if(db.practiceTimedResults?.[day]){result={...db.practiceTimedResults[day],mode:'practice',pack:Number(day),timedPractice:true};return showResults()}return stats();
  case'untimed-ticket':if(db.practiceResults?.[day]){result={...db.practiceResults[day],mode:'practice',pack:Number(day),timedPractice:false};return showResults()}return stats();
- case'correct':return chooseCorrection(Number(day));case'skip':return lock(null,'skip');case'advance':return advance();case'share':return share();
+ case'correct':return acceptCorrection(Number(day));case'skip':return lock(null,'skip');case'advance':return advance();case'share':return share();
  }
 }
 main.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go,b.dataset.day)});

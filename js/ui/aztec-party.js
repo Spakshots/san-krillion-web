@@ -26,8 +26,9 @@
  countdownMessage.innerHTML='<span class="az-visually-hidden">Match starts in</span><strong>5</strong>';
  modal.append(countdownMessage);
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
- const COUNTDOWN_MS=5000,TRAVEL_MS=3000,STRIKE_WINDUP_MS=350,BOLT_MS=1500;
+ const COUNTDOWN_MS=5000,TRAVEL_MS=3000,REVEAL_MS=1250,STRIKE_WINDUP_MS=350,BOLT_MS=1500;
  let timedSnapshot=null,snapshotAt=0,clockTicker=0,lastCountdownDigit='',prepClock=null,impact=null,impactTimer=0,seenCue='';
+ let expiryProbe='',correction=null;
  let winCueTimer=0,seenWinCue='',focusedResultKey='',finishHold='',finishHoldTimer=0;
  let speechTimer=0,speechSending=false,queuedSpeech=null,localSpeech=null,speechSeq=Date.now();
  const $=(selector,base=document)=>base.querySelector(selector);
@@ -59,7 +60,7 @@
  </section>
  <section class="az-game" hidden aria-label="Party match">
  <div class="az-stage"><p class="az-kicker">CURRENT PROMPT</p><h3 id="az-prompt" tabindex="-1"></h3><p class="az-turn" aria-live="polite"></p></div>
- <div class="az-answer-dock"><div class="az-turn-slot"><div class="az-turn-controls" hidden><form id="az-guess" class="answer-form"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="az-turn-clock">–</span></div><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="az-speech-note"><button class="btn primary" type="submit">GO</button></form><div class="timer" aria-hidden="true"><span id="az-clock-bar"></span></div></div><p class="az-waiting" role="status" hidden></p></div>
+ <div class="az-answer-dock"><div class="az-turn-slot"><div class="az-turn-controls" hidden><form id="az-guess" class="answer-form"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="az-turn-clock">–</span></div><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="az-speech-note az-correction-status"><button class="btn primary" type="submit">GO</button></form><div class="timer" aria-hidden="true"><span id="az-clock-bar"></span></div></div><button class="az-correction" type="button" hidden><span class="az-correction-text"></span><kbd aria-hidden="true">↵</kbd></button><span id="az-correction-status" class="az-visually-hidden" role="status"></span><p class="az-waiting" role="status" hidden><span class="az-waiting-mark" aria-hidden="true"></span><span class="az-waiting-copy"></span></p></div>
  <p id="az-speech-note" class="az-visually-hidden">Your party can see your answer as you type.</p><p class="az-connection" role="status" hidden></p><p class="az-event az-visually-hidden" role="status"></p><details id="az-used-panel"><summary class="az-answers-title">Already used</summary><ul class="az-answers" tabindex="0" aria-label="Answers already used"></ul></details><div class="az-match-status"></div></div>
  </section>
  <section class="az-winner" hidden aria-label="Match result"><h3 id="az-winner-name"></h3><button id="az-rematch" class="az-btn az-btn--bright" type="button">Rematch</button></section>
@@ -112,11 +113,18 @@
   const msg=!navigator.onLine?'Connection lost. Waiting to reconnect…':syncing?'Reconnecting to the party…':'';
   if(connection.textContent!==msg)connection.textContent=msg;
   connection.hidden=!msg;
+  if(correction&&(room?.turnKey!==correction.turnKey||room?.match!==correction.match||!room?.turnIsYou||
+    input.value.trim()!==correction.raw||!navigator.onLine||syncing||Number(room?.turnMs)<=performance.now()-snapshotAt))correction=null;
+  const tip=q('.az-correction'),announce=q('#az-correction-status');
+  const suggested=correction?'Use '+correction.name+'?':'';
+  if(announce.textContent!==suggested)announce.textContent=suggested;
+  if(correction&&q('.az-correction-text').textContent!==suggested)q('.az-correction-text').textContent=suggested;
+  tip.hidden=paused||!correction;
  }
  function updatePrepClock(){
   if(!isPlaying(room?.phase)||!(Number(room.boardingMs)>0)){prepClock=null;return}
   const key=room.code+':'+room.match;
-  const boarding=Math.min(TRAVEL_MS+COUNTDOWN_MS,Number(room.boardingMs));
+  const boarding=Math.min(TRAVEL_MS+REVEAL_MS+COUNTDOWN_MS,Number(room.boardingMs));
   // Anchor the display once to the match's remaining prep time, not each poll.
   if(prepClock?.key!==key){
    prepClock={key,end:snapshotAt+boarding,started:false};
@@ -124,7 +132,7 @@
   }
   // If the first response was substantially delayed, authoritative arrival
   // can shorten the unseen travel phase, but never retime a visible digit.
-  if(!prepClock.started&&Number(room.countdownMs)>0&&!(Number(room.travelMs)>0)&&
+  if(!prepClock.started&&Number(room.countdownMs)>0&&!(Number(room.travelMs)>0)&&!(Number(room.revealMs)>0)&&
      prepClock.end-snapshotAt>COUNTDOWN_MS+500){
    prepClock.end=snapshotAt+Math.min(COUNTDOWN_MS,Number(room.countdownMs));
   }
@@ -141,15 +149,37 @@
   const courtyard=q('.az-courtyard');
   courtyard.hidden=!(isPlaying(room?.phase)||isFinished(room?.phase))||(travel&&motion.matches);
   if(travel)courtyard.setAttribute('aria-hidden','true');else courtyard.removeAttribute('aria-hidden');
+  syncWaiting(show);
   if(!show)return null;
-  // Never show the eight-second ride-plus-countdown total as a number.
+  // Only the five countdown digits belong above the guardian.
   return String(Math.min(5,Math.max(1,Math.ceil(remaining/1000))));
+ }
+ function syncWaiting(countdown){
+  const playing=isPlaying(room?.phase),boarding=Boolean(Number(room?.boardingMs));
+  const active=room?.players?.find(p=>p.active||p.turn);
+  const name=room?.turnName??active?.name;
+  const self=room?.players?.find(p=>p.you)?.name;
+  const striking=Boolean(Number(room?.strikeMs)||impact);
+  const mine=Boolean(room?.turnIsYou??active?.you);
+  const onDeck=Boolean(name&&name!==self);
+  const waiting=q('.az-waiting'),copy=q('.az-waiting-copy');
+  const prepSpectator=playing&&boarding&&countdown&&onDeck;
+  q('.az-game').hidden=!playing||(boarding&&!prepSpectator);
+  q('.az-game').classList.toggle('az-preview-waiting',prepSpectator);
+  const label=onDeck?'Waiting for '+name+'’s answer':striking?'Your turn is next…':'Waiting for the next turn…';
+  if(copy.textContent!==label)copy.textContent=label;
+  waiting.hidden=!(prepSpectator||(playing&&!boarding&&(!mine||striking)));
  }
  function tickClock(){
   if(!modal.open||!room)return;
   syncAnswerControls();
   const now=performance.now(),elapsed=Math.max(0,now-snapshotAt);
   const n=showPrep(now);
+  const waitingMs=Number(room.boardingMs)||Number(room.strikeMs)||Number(room.turnMs);
+  const stepKey=[room.code,room.match,room.turnKey,room.boardingMs>0?'board':room.strikeMs>0?'strike':'turn'].join(':');
+  if(isPlaying(room.phase)&&waitingMs>0&&elapsed>=waitingMs&&expiryProbe!==stepKey&&!dispatching&&navigator.onLine&&!document.hidden){
+   expiryProbe=stepKey;void refresh().then(schedule);
+  }
   if(n!==null){
    const c=countdownMessage.querySelector('strong');
    const head=q('.az-guardian img').getBoundingClientRect(), frame=modal.getBoundingClientRect();
@@ -299,13 +329,12 @@
   if(inMatch||finished)globalThis.SanCardPop?.stop(modal);
   const preparing=prepClock;
   updatePrepClock();
-  showPrep(performance.now());
   if(inMatch&&!boarding&&(preparing?.key===room.code+':'+room.match||isFinished(phase))){
    globalThis.SanAztecAudio?.play('ready',room.code+':'+room.match);
   }
-  q('.az-game').hidden=!inMatch||boarding;
   if(!inMatch||boarding){
-   q('.az-turn-controls').hidden=true;q('.az-waiting').hidden=true;q('#az-answer').disabled=true;
+   if(!inMatch){q('.az-game').hidden=true;q('.az-waiting').hidden=true;correction=null}
+   q('.az-turn-controls').hidden=true;q('#az-answer').disabled=true;
    if(draftTurn!==null){q('#az-answer').value='';draftTurn=null;clearSpeech()}
   }
   arena.classList.toggle('az-in-match',inMatch||finished);
@@ -330,7 +359,6 @@
   const host=room.isHost??me?.host;
   const striking=Boolean(Number(room.strikeMs)||impact);
   const mine=!boarding&&!striking&&Boolean(room.turnIsYou??me?.active);
-  const turn=room.players?.find(u=>u.active||u.turn);
   const settings=room.settings||{};
   if(p==='lobby'){
    q('#az-room-code').textContent=room.shortCode??room.code;
@@ -346,15 +374,11 @@
    const prompt=typeof room.prompt==='string'?room.prompt:room.prompt?.text || room.prompt?.prompt || '';
    q('#az-prompt').textContent=prompt||(striking?(lastPrompt||'Lightning strike'):boarding?'Trolley dispatched…':'The arena is preparing…');
    const label=boarding?'Riders are on their way to the arena.':mine?'Your turn':'';
-   const waiting=q('.az-waiting');
-   const waitingLabel=turn?.name&&!turn.you?'Waiting for '+turn.name+'’s answer':striking?'Next turn in a moment…':'Waiting for the next turn…';
-   if(waiting.textContent!==waitingLabel)waiting.textContent=waitingLabel;
-   waiting.hidden=boarding||mine;
    if(label!==lastSpeaker){q('.az-turn').textContent=label;lastSpeaker=label}
    const answer=q('#az-answer'),previous=!answer.disabled;
    const hadFocus=q('.az-turn-controls').contains(document.activeElement);
    q('.az-turn-controls').hidden=!mine;
-   answer.disabled=!mine;q('#az-guess button').disabled=dispatching||!mine;
+   answer.disabled=!mine;syncWaiting(!countdownMessage.hidden);q('#az-guess button').disabled=dispatching||!mine;
    if(!mine&&hadFocus)q('#az-prompt').focus({preventScroll:true});
    const turnID=room.code+':'+room.match+':'+room.turnKey;
    if((!striking&&prompt!==lastPrompt)||turnID!==draftTurn||(!mine&&previous)){
@@ -544,7 +568,11 @@
    if(data.token&&data.room?.code){setSession({token:data.token,code:data.room.code});setAddress(session.code)}
    if(data.room)room=data.room;
    if(!data.ok){
-    status(message(data.error,'That didn’t go through. Please try again.'));
+    const suggested=data.suggestion;
+    if(action==='guess'&&room?.turnIsYou&&suggested?.turnKey===room.turnKey&&typeof suggested.name==='string'&&suggested.name.length&&suggested.name.length<=160){
+     correction={name:suggested.name,raw:extra.guess,turnKey:room.turnKey,match:room.match};
+    }
+    status(correction?'':message(data.error,'That didn’t go through. Please try again.'));
     if(action==='guess'&&['invalid_answer','duplicate_answer','That answer was not recognized. Try another.','That answer was already used on this prompt.'].includes(data.error)){
      q('#az-answer').setAttribute('aria-invalid','true');globalThis.SanAztecAudio?.play('deny',epoch);
     }
@@ -607,17 +635,25 @@
   renderSpeech();scheduleSpeech();
  }
  q('#az-answer').addEventListener('input',e=>{
+  if(correction){correction=null;syncAnswerControls();}
   if(e.currentTarget.hasAttribute('aria-invalid')){e.currentTarget.removeAttribute('aria-invalid');status('')}
   typing(e);
  });
  q('#az-answer').addEventListener('compositionend',typing);
- q('#az-guess').addEventListener('submit',async e=>{
-  e.preventDefault();const input=q('#az-answer'),guess=input.value.trim();if(!guess||input.disabled||!canAnswer())return;
-  clearSpeech();
-  const data=await act('guess',{guess,turnKey:room?.turnKey,seq:++speechSeq});
+ async function submitGuess(useCorrection=false){
+  const input=q('#az-answer'),raw=input.value.trim();
+  if(!raw||input.disabled||!canAnswer())return;
+  const match=correction&&correction.raw===raw&&correction.turnKey===room.turnKey&&correction.match===room.match;
+  if(useCorrection&&!match)return;
+  const guess=match?correction.name:raw;
+  if(match){input.value=guess;input.removeAttribute('aria-invalid')}
+  correction=null;clearSpeech();
+  const data=await act('guess',{guess,turnKey:room.turnKey,seq:++speechSeq});
   if(data)input.value='';
   else if(!input.disabled){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length)}
- });
+ }
+ q('#az-guess').addEventListener('submit',e=>{e.preventDefault();void submitGuess()});
+ q('.az-correction').addEventListener('click',()=>void submitGuess(true));
  async function copy(text){
   if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return}
   const temp=document.createElement('textarea');temp.value=text;temp.readOnly=true;temp.style.position='absolute';temp.style.opacity='0';panel.append(temp);temp.select();const ok=document.execCommand('copy');temp.remove();if(!ok)throw Error('copy');
@@ -683,7 +719,7 @@
   clearTimeout(copyFeedbackTimer);q('#az-copy-feedback').textContent='';
   clearTimeout(winCueTimer);clearTimeout(finishHoldTimer);finishHold='';globalThis.SanAztecAudio?.stopTravel();
   modal.classList.remove('az-keyboard-open');modal.style.removeProperty('--az-keyboard-top');modal.style.removeProperty('--az-keyboard-height');
-  backdropPointer=false;syncing=false;pendingSync=false;prepClock=null;clearSpeech();clearHandoff();lastFuseTurn=null;
+  backdropPointer=false;syncing=false;pendingSync=false;prepClock=null;expiryProbe='';clearSpeech();clearHandoff();lastFuseTurn=null;
   clearTimeout(pollId);clearInterval(clockTicker);clearTimeout(impactTimer);impact=null;epoch++;activePoll?.abort();
   globalThis.SanAztecWin?.clear();
   globalThis.SanAztecVictoryCard?.clear(q('.az-winner'));focusedResultKey='';

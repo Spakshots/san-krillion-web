@@ -51,7 +51,7 @@
 .ride-results .ride-art{background-attachment:fixed}.result-inner{width:min(100% - 40px,810px);margin:auto;padding:clamp(175px,31vh,335px) 0 24px}.ride-results .results_title{font:900 clamp(31px,6vw,62px)/1 var(--scene-mono);letter-spacing:-.085em}.result-subtitle{color:#eecac5}.ride-results .results_score,.ride-results .review li{border-color:#654752}.ride-results .results_score b{color:var(--stop-color)}.ride-results .results_score small{color:#e8cac7}
 @media(max-width:720px){.ride-view .top{height:54px;width:calc(100% - 24px);gap:6px}.ride-view .brand img{width:30px;height:30px}.ride-view .top nav button{padding:6px 7px}.ride-inner{width:calc(100% - 24px);padding-top:62px;padding-bottom:13px}.ride-space{min-height:clamp(104px,24vh,230px)}.ride .routehead h1{font-size:23px}.ride .track{padding-block:8px 6px}.ride .question{font-size:clamp(24px,6vw,32px)}.ride .hint{margin:0 0 10px}.ride .answer-form input,.ride .answer-form .btn{height:47px;min-height:47px}.ride .answer-form input{font-size:16px}.ride .subrow .caption{font-size:12px}.result-inner{width:calc(100% - 24px);padding-top:clamp(145px,25vh,265px)}.ride-results .ride-art{background-attachment:scroll}.ride .tag{font-size:12px}}
 @media(max-height:660px){.ride-space{min-height:83px}.ride-inner{padding-bottom:9px}.ride .subrow .linklike{padding-block:5px}}
-.suggestion[aria-pressed="true"]{background:#5a3949;border-color:var(--stop-color);color:#fff3d9}.suggestion kbd{font:700 11px/1 var(--scene-mono);border:1px solid #e5b4a0;border-radius:3px;margin-left:6px;padding:2px 4px;letter-spacing:.02em}.ride .answer-form .btn{max-width:135px}.ride .answer-form:has(.btn) input{width:100%}
+.suggestion[data-highlighted="true"]{background:#5a3949;border-color:var(--stop-color);color:#fff3d9}.suggestion kbd{font:700 11px/1 var(--scene-mono);border:1px solid #e5b4a0;border-radius:3px;margin-left:6px;padding:2px 4px;letter-spacing:.02em}.ride .answer-form .btn{max-width:135px}.ride .answer-form:has(.btn) input{width:100%}
 .travel-line{margin:12px auto 0;display:flex;align-items:center;gap:9px;max-width:245px;color:var(--stop-color);font:800 11px/1 var(--scene-mono);letter-spacing:.08em}.travel-rail{position:relative;flex:1;background:#94788c;height:2px;border-radius:4px;margin:11px 0}.travel-rail svg{position:absolute;width:22px;height:17px;top:-9px;left:calc(100% - 22px);animation:tram-track .78s ease-in-out both}.travel-rail:before,.travel-rail:after{content:"";position:absolute;top:-3px;width:8px;height:8px;border-radius:100%;background:var(--stop-color);left:0}.travel-rail:after{left:auto;right:0}@keyframes tram-track{from{left:0}to{left:calc(100% - 22px)}}
 
 /* Cartridge UI: no smooth system face is used in any view. */
@@ -250,7 +250,7 @@ body:not(.home-view):not(.ride-view) #mesa-world{filter:saturate(.70) brightness
 :is(.ride.answering,.az-answer-dock) .timer span{background:#fff}
 .ride.answering .feedback,.ride.answering .correction{margin-left:calc(var(--dial) + var(--gap))}
 .ride.answering .suggestion{border-color:#b9bfcd}
-.ride.answering .suggestion[aria-pressed=true]{background:#3a4053;color:white}
+.ride.answering .suggestion[data-highlighted="true"]{background:#3a4053;color:white}
 .ride.answering .subrow{justify-content:flex-end;margin:0}
 .ride.answering .subrow .linklike{padding:7px 1px 0;color:#f1f4f8;font:600 13px/1.2 var(--readout);text-transform:none;text-shadow:1px 2px #0b0c13}
 .ride.answering .round-label,.ride.answering .ride-meters .score-pill{color:#f8f8fb}
@@ -703,3 +703,5 @@ body:not(.home-view):not(.ride-view) #mesa-world{filter:saturate(.70) brightness
 .dev-choice{display:flex;align-items:center;gap:8px;font-size:14px;min-height:44px}
 .dev-choice input{min-width:17px;min-height:17px;accent-color:#b92034}
 .dev-lock{min-height:44px;justify-self:start}
+
+.ride.answering .suggestion{cursor:pointer;min-height:34px}
