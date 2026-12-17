@@ -36,7 +36,7 @@
  function ready(img){return img?.complete&&img.naturalWidth>0}
  function preload(phase){
   const p=art[phase];
-  return {p,plate:pic('./assets/art/'+p.plate),join:p.join?pic('./assets/art/'+p.join):null,route:pic('./assets/aztec/'+p.route),court:pic('./assets/aztec/courtyard.svg?v=quiet-1'),front:pic('./assets/aztec/jungle-foreground.svg')};
+  return {p,plate:pic('./assets/art/'+p.plate),join:p.join?pic('./assets/art/'+p.join):null,front:pic('./assets/aztec/jungle-foreground.svg')};
  }
  if(!media.matches)preload(phaseAt());
  function clear(reset=true){
@@ -70,54 +70,48 @@
    const top=rail-.872*destH, mobileView=Math.min(920,w/Math.max(w/920,h*.56/450));
    const view=compact?mobileView*mobileH/destH:w*450/destH,scale=w/view;
    const start=clamp(540-view/2,0,3392-view)*scale;
-   const bridgeX=3392*scale,bridgeWidth=Math.max(w*1.12,h*1.62);
-   const courtX=bridgeX+bridgeWidth-2;
-   const arena=document.querySelector('.az-courtyard')?.getBoundingClientRect();
-   const courtW=Math.max(w*.65,(arena?.width||cw)*w/cw);
-   const courtLeft=Math.max(0,(arena?.left||0)*w/cw);
-   const end=courtX-courtLeft;
-   // Roll away gently, get through the city sooner, then ease in under the canopy.
-   const k=smooth(1-Math.pow(1-p,1.65));
+   const cityW=3392*scale;
+   // Keep the same city plate running underneath the whole shot. Jungle is
+   // transparent foliage and changing light, not a second opaque backdrop.
+   const k=smooth(1-Math.pow(1-p,1.45));
+   const end=Math.min(cityW-w,start+w*(portrait?2.2:1.55));
    const cam=lerp(start,end,k);
-   const tile=bridgeX-cam;
-   const court=courtX-cam;
    const sky=ctx.createLinearGradient(0,0,0,h*.58);
    sky.addColorStop(0,scenes.p.sky[0]);sky.addColorStop(1,scenes.p.sky[1]);ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
-   if(ready(scenes.plate)){ctx.drawImage(scenes.plate,-cam,top,bridgeX,destH);if(ready(scenes.join))ctx.drawImage(scenes.join,1216*scale-cam,top,464*scale,destH)}
-   // Every plate is placed in the same world, with its road edge exactly on the rail.
-   if(ready(scenes.route)){
-    const seam=Math.round(tile),overlap=Math.round(clamp(w*.075,28,64));
-    const drawRoute=()=>ctx.drawImage(scenes.route,seam-overlap,rail-h*.78,bridgeWidth+overlap+3,h);
-    // Feather only the *moving junction*: both pixel plates stay visible in one shot.
-    // The clipped columns remain crisp, and prevent a full-screen dissolve.
-    if(seam>0&&seam-overlap<w){
-     for(let i=0;i<8;i++){
-      const l=seam-overlap+Math.floor(i*overlap/8),r=seam-overlap+Math.floor((i+1)*overlap/8);
-      ctx.save();ctx.beginPath();ctx.rect(l,0,r-l,h);ctx.clip();ctx.globalAlpha=smooth((i+1)/8);drawRoute();ctx.restore();
-     }
-    }
-    if(seam<w){ctx.save();ctx.beginPath();ctx.rect(Math.max(0,seam),0,w-Math.max(0,seam),h);ctx.clip();drawRoute();ctx.restore()}
-   }else if(tile<w){ctx.fillStyle='#28372f';ctx.fillRect(tile,0,bridgeWidth+2,h)}
-   if(court<w)cover(ctx,scenes.court,court,0,Math.max(courtW,w-court+2),h);
+   if(ready(scenes.plate)){ctx.drawImage(scenes.plate,-cam,top,cityW,destH);if(ready(scenes.join))ctx.drawImage(scenes.join,1216*scale-cam,top,464*scale,destH)}
+   const undergrowth=smooth((p-.10)/.38);
+   if(undergrowth>0){
+    const green=ctx.createLinearGradient(0,0,0,rail+12);
+    green.addColorStop(0,'rgba(12,46,39,'+(.32*undergrowth)+')');
+    green.addColorStop(.47,'rgba(25,60,35,'+(.20*undergrowth)+')');
+    green.addColorStop(1,'rgba(12,33,30,'+(.67*undergrowth)+')');
+    ctx.fillStyle=green;ctx.fillRect(0,0,w,h);
+   }
    // Streetcar rails stay level through all images while the ties move under the coach.
    ctx.fillStyle=scenes.p.land;ctx.fillRect(0,rail+10,w,h-rail-10);
    ctx.fillStyle=phase==='Day'?'#a98876':'#806267';ctx.fillRect(0,rail,w,12);
    for(let x=-(cam%13);x<w;x+=13){ctx.fillStyle='#563648';ctx.fillRect(x,rail+1,6,10);ctx.fillStyle='#c39073';ctx.fillRect(x,rail+3,5,1)}
    ctx.fillStyle=phase==='Day'?'#ecb78c':'#dcb3a0';ctx.fillRect(0,rail+2,w,2);
    ctx.fillStyle='#644a62';ctx.fillRect(0,rail+8,w,2);
-   if(ready(scenes.front)&&tile<=w&&court>=0){
-    const shift=tile+bridgeWidth*.35-(p-.46)*w*.18;
-    ctx.save();ctx.beginPath();ctx.rect(shift,0,Math.max(0,court-shift),h);ctx.clip();
-    ctx.drawImage(scenes.front,shift,rail-h*.78,bridgeWidth*.68,h);ctx.restore();
+   if(ready(scenes.front)&&undergrowth>0){
+    // Two independently moving leafy layers: silhouettes grow at the screen
+    // edges first, while palms and buildings remain visible through the clearing.
+    const t=smooth((p-.14)/.31);
+    ctx.save();
+    ctx.globalAlpha=.47*undergrowth;
+    ctx.drawImage(scenes.front,-Math.round(w*(.22+.23*t)),Math.round(h*(.15-.10*t)),Math.round(w*1.50),Math.round(h*1.02));
+    ctx.globalAlpha=smooth((p-.20)/.32);
+    ctx.drawImage(scenes.front,-Math.round(w*.18*t),-Math.round(h*.09*t),Math.round(w*(1.09+.12*t)),Math.round(h*(.91+.19*t)));
+    ctx.restore();
    }
    const coachX=p<.18?lerp(.5,.58,smooth(p/.18)):p<.78?lerp(.58,.63,(p-.18)/.6):lerp(.63,1.43,smooth((p-.78)/.22));
    train.style.left=(coachX*100)+'%';
    train.style.bottom=(ch-rail*ch/h-5*ch/h)+'px';
    train.style.width=140*cw/w+'px';
    // A stone entrance jamb wipes spatially across the lens; it never dissolves the world.
-   const wipe=smooth((p-.91)/.09);
+   const wipe=smooth((p-.88)/.12);
    layer.style.clipPath='inset(0 0 0 '+(100*wipe)+'%)';
-   gate.style.left=(100*wipe)+'%';gate.hidden=p<.91;
+   gate.style.left=(100*wipe)+'%';gate.hidden=p<.88;
    raf=requestAnimationFrame(frame);
   }
   frame(started);

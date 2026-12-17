@@ -44,7 +44,7 @@
  <div class="az-invite-actions"><button class="az-btn" id="az-copy" type="button">Copy code</button><button class="az-btn" id="az-share" type="button">Share invite</button></div></div>
  <p id="az-lobby-hint" class="az-hint"></p>
  <details class="az-settings"><summary>Room settings</summary><p id="az-settings-summary" class="az-hint"></p><form id="az-settings-form" hidden><div class="az-options"></div><button class="az-btn" type="submit">Save rules</button></form></details>
- <div class="az-toolbar"><button id="az-ready" class="az-btn" type="button">Ready</button><button id="az-start" class="az-btn az-btn--bright" type="button">Dispatch Trolley</button></div>
+ <div class="az-toolbar"><button id="az-start" class="az-btn az-btn--bright" type="button">Dispatch Trolley</button></div>
  </section>
  <section class="az-game" hidden aria-label="Party match">
  <div class="az-stage"><p class="az-kicker">CURRENT PROMPT</p><h3 id="az-prompt" tabindex="-1"></h3><p class="az-turn" aria-live="polite"></p></div>
@@ -60,7 +60,7 @@
  $('.az-courtyard',arena).append(gamePanel);
  const statusNode=panel.querySelector('#az-status');
  const q=s=>$(s,arena), status=msg=>{if(q('#az-status').textContent!==msg)q('#az-status').textContent=msg};
- const controls=['#az-create','#az-entry-form button[type=submit]','#az-ready','#az-start','#az-rematch','#az-settings-form button','#az-leave','#az-guess button'];
+ const controls=['#az-create','#az-entry-form button[type=submit]','#az-start','#az-rematch','#az-settings-form button','#az-leave','#az-guess button'];
  const options=[
   ['lives','Starting hearts',1,5],['heartCap','Heart cap',1,9],['pointsPerHeart','Points per heart',100,2000],
   ['seats','Seats',2,16],['minTurn','Minimum turn (seconds)',3,20],['fuseMin','Shortest fresh fuse',5,40],['fuseMax','Longest fresh fuse',5,60]
@@ -113,9 +113,8 @@
   if(p==='lobby'){
    q('#az-room-code').textContent=room.code;
    q('#az-start').hidden=!host;q('#az-start').disabled=dispatching||!room.canStart;
-   q('#az-ready').hidden=!me;q('#az-ready').textContent=me?.ready?'Not ready':'Ready';q('#az-ready').setAttribute('aria-pressed',String(Boolean(me?.ready)));
-   const allReady=(room.players?.length??0)>=2&&room.players.every(v=>v.ready);
-   q('#az-lobby-hint').textContent=allReady?(host?'All riders are ready.':'Waiting for the host to start.'):(room.players?.length??0)<2?'Share the code with a friend to get started.':'Waiting for riders to mark themselves ready.';
+   const riders=room.players?.length??0;
+   q('#az-lobby-hint').textContent=riders<2?'Share the code with a friend to get started.':host?'Start whenever you like.':'Waiting for the host to start.';
    const editor=q('#az-settings-form');editor.hidden=!host;editor.elements.namedItem('seats').min=Math.max(2,room.players?.length??2);
    q('#az-settings-summary').textContent=[settings.seats&&settings.seats+' seats',settings.lives&&settings.lives+' starting hearts',settings.pointsPerHeart&&settings.pointsPerHeart+' points per bonus heart'].filter(Boolean).join(' · ');
    for(const [name] of options){const field=editor.elements.namedItem(name);const value=settings[name];if(value!=null && (!field.dataset.synced||Number(field.dataset.synced)!==value)){field.dataset.synced=value;field.value=value}}
@@ -153,7 +152,7 @@
     name.className='az-name';name.textContent=v.name||'Rider';
     li.classList.toggle('az-active',Boolean((v.active||v.turn)&&isPlaying(p)));li.classList.toggle('az-out',v.hearts===0&&p!=='lobby');
     details.className=p==='lobby'?'az-meta':'az-health';
-    details.textContent=p==='lobby'?[v.you?'You':'',v.host?'Host':'',v.ready?'Ready':'Not ready'].filter(Boolean).join(' · '):'♥'.repeat(Math.min(10,Math.max(0,v.hearts??0)))||'Out';
+    details.textContent=p==='lobby'?[v.you?'You':'',v.host?'Host':'',!v.you&&!v.host?'Joined':''].filter(Boolean).join(' · '):'♥'.repeat(Math.min(10,Math.max(0,v.hearts??0)))||'Out';
     if(p!=='lobby')details.setAttribute('aria-label',v.hearts>0?v.hearts+' hearts':'Out');
     li.append(name,details);
     if(p!=='lobby'&&Number.isFinite(v.points)){const meta=document.createElement('span');meta.className='az-meta';meta.textContent=[v.you?'You':'',v.host?'Host':''].filter(Boolean).join(' · ');const points=document.createElement('span');points.className='az-points';points.textContent=v.points+' pts';li.append(meta,points);if(v.hearts>0&&Number.isFinite(v.heartProgress)&&Number(settings.pointsPerHeart)>0){const progress=document.createElement('progress');progress.max=settings.pointsPerHeart;progress.value=v.heartProgress;progress.className='az-heart-progress';progress.setAttribute('aria-label',v.name+' bonus heart progress');li.append(progress)}}
@@ -169,7 +168,7 @@
   const players=room?.players||[];
   const playing=isPlaying(room?.phase),finished=isFinished(room?.phase);
   const level=playing?(room.urgency??'calm'):'calm';
-  const signature=JSON.stringify([playing,finished,players.map(p=>[p.name,p.you,p.ready,p.hearts,p.active,p.heartProgress]),room?.winner]);
+  const signature=JSON.stringify([playing,finished,players.map(p=>[p.name,p.you,p.hearts,p.active,p.heartProgress]),room?.winner]);
   if(previousUrgency!==level){arena.dataset.fuse=level;previousUrgency=level}
   if(previousSeats===signature)return;
   previousSeats=signature;arena.dataset.seatCount=players.length;
@@ -186,7 +185,7 @@
    cell.classList.toggle('is-winner',Boolean(finished&&room.winner===player.name));
    const img=document.createElement('img');img.src='./assets/aztec/rider.svg';img.alt='';img.width=64;img.height=88;img.className='az-rider';
    const tag=document.createElement('span');tag.className='az-seat-name';tag.textContent=player.name+(player.you?' (you)':'');
-   const hearts=document.createElement('span');hearts.className='az-seat-hearts';hearts.textContent=playing||finished?('♥'.repeat(Math.min(9,Math.max(0,player.hearts??0)))||'Out'):(player.ready?'READY':'WAIT');
+   const hearts=document.createElement('span');hearts.className='az-seat-hearts';hearts.textContent=playing||finished?('♥'.repeat(Math.min(9,Math.max(0,player.hearts??0)))||'Out'):'JOINED';
    if(playing||finished)hearts.setAttribute('aria-label',out?'Eliminated':player.hearts+' hearts');
    const spark=document.createElement('i');spark.className='az-fuse-spark';spark.setAttribute('aria-hidden','true');
    const meta=document.createElement('span');meta.className='az-seat-meta';meta.append(tag,hearts);
@@ -245,7 +244,6 @@
  q('#az-create').addEventListener('click',()=>enter('create'));
  q('#az-code').addEventListener('input',e=>{e.target.value=cleanCode(e.target.value)});
  q('#az-start').addEventListener('click',()=>act('start'));
- q('#az-ready').addEventListener('click',()=>act('ready',{ready:!room?.players?.find(p=>p.you)?.ready}));
  q('#az-rematch').addEventListener('click',()=>act('rematch'));
  q('#az-leave').addEventListener('click',()=>act('leave'));
  q('#az-settings-form').addEventListener('submit',e=>{e.preventDefault();const settings=Object.fromEntries([...new FormData(e.target)].map(([key,value])=>[key,Number(value)]));act('settings',{settings})});
