@@ -24,7 +24,18 @@
 .az-btn{border:1px solid #b88292;border-radius:7px;background:#502a3b;color:var(--az-white);font:700 1.05rem/1.1 "Mesa Pixel",monospace;min-height:44px;padding:.48rem .66rem}
 .az-btn:hover{background:#673246}.az-btn:disabled{opacity:.6}
 .az-btn--bright{background:#fff1e8;border-color:#fff1e8;color:#65172b;box-shadow:0 2px 0 #b72c47}.az-btn--bright:hover{background:#ffd9ce}
-.az-page :focus-visible{outline:2px solid #ffe5a5;outline-offset:3px}
+/* Focusable controls keep a visible keyboard cue; programmatically focused
+   readouts are announced without drawing a ring or a native text highlight. */
+:is(.az-page,.az-modal) :is(button,a[href],input,summary,[role="button"],.az-answers):focus-visible{
+ outline:2px solid #f1f4f8;outline-offset:3px;
+}
+:is(.az-page,.az-modal) :is(#az-controls,#az-title,#az-prompt,#az-room-code,#az-winner-name,.az-victory-title):focus{
+ outline:none;box-shadow:none;
+}
+:is(.az-page,.az-modal) :is(#az-title,#az-prompt,#az-winner-name,.az-victory-title,.az-waiting-copy){
+ -webkit-user-select:none;user-select:none;
+}
+:is(.az-page,.az-modal) ::selection{background:#3c4c6b;color:#fff}
 .az-hint{color:#e8bcc7;font-size:.81rem}.az-rules{border-top:1px solid #855366;padding-top:.55rem}.az-rules summary,.az-settings summary{cursor:pointer;padding:.34rem 0;color:#ffe3d4}.az-rules ul{margin:.2rem 0 .1rem;padding-left:1.3rem;line-height:1.5}
 .az-ticket{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:.65rem;background:#452536;border:1px dashed #a8788b;border-radius:9px}
 .az-ticket strong{display:block;font:400 clamp(1.24rem,5vw,1.66rem)/1.1 "Mesa Screen",monospace;letter-spacing:.12em;overflow-wrap:anywhere}
@@ -318,7 +329,7 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
  border-color:#b9bfcd;border-radius:4px;background:#3a4053;color:#fff;
  font-size:13px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-.az-correction-bar .suggestion:focus-visible{outline:2px solid #ffdda1}
+.az-correction-bar .suggestion:focus-visible{outline:2px solid #f1f4f8}
 .az-preview-waiting .az-correction-bar{visibility:hidden}
 
 /* Match the normal Daily prompt card outline and proportions. */
