@@ -236,3 +236,10 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
 }
 
 .az-connection{margin:.35rem 0 0;font-size:.78rem;color:#ffd8c0;text-shadow:0 1px 3px #140b14}
+
+.az-requests{border:1px solid #8c6860;border-radius:10px;padding:.75rem;margin-block:.75rem}
+.az-requests h3{margin:0 0 .5rem}
+.az-requests ul{list-style:none;padding:0;margin:0;display:grid;gap:.5rem}
+.az-requests li{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem}
+.az-requests li span{margin-inline-end:auto;overflow-wrap:anywhere}
+.az-requests .az-btn{font-size:.85rem;padding:.45rem .65rem;min-height:2.5rem}

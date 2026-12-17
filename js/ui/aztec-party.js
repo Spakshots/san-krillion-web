@@ -5,14 +5,15 @@
  const key='sk-aztec-party-v1', nameKey='sk-aztec-name-v1';
  const standalone=document.querySelector('#az-arena');
  const inUrl=new URL(location.href);
- const cleanCode=value=>String(value??'').toUpperCase().replace(/[^A-HJ-NP-Z]/g,'').slice(0,6);
+ const cleanCode=value=>String(value??'').toUpperCase().replace(/[^A-HJ-NP-Z0-9]/g,'').slice(0,6);
+ const validCode=value=>/^(?:[A-HJ-NP-Z]{6}|[0-9]{2})$/.test(value);
  const invite=cleanCode(inUrl.searchParams.get('code')||inUrl.searchParams.get('aztec'));
  const modal=document.createElement('dialog');
  modal.id='az-modal';modal.className='az-modal az-page';
  modal.setAttribute('aria-labelledby','az-title');
  let arena=standalone;
  if(!arena){
-  modal.innerHTML='<div id="az-arena" class="az-layout"><section class="az-control-rail" id="az-controls" aria-labelledby="az-title" tabindex="-1"></section><section class="az-courtyard" aria-label="Aztec Mode courtyard" hidden><div class="az-arena-mark" aria-hidden="true"><span>San Krillion</span><strong>Aztec Mode</strong><small>THE MESA ARENA</small></div><div class="az-pit"><div class="az-ring" aria-hidden="true"></div><div class="az-guardian"><img src="./assets/aztec/guardian.svg" alt="" width="160" height="224"></div><ul class="az-seats" aria-label="Riders in the courtyard"></ul></div></section></div>';
+  modal.innerHTML='<div id="az-arena" class="az-layout"><section class="az-control-rail" id="az-controls" aria-labelledby="az-title" tabindex="-1"></section><section class="az-courtyard" aria-label="Aztec Mode courtyard" hidden><div class="az-arena-mark" aria-hidden="true"><span>San Krillion</span><strong>Aztec Mode</strong><small>THE MESA ARENA</small></div><div class="az-pit"><div class="az-ring" aria-hidden="true"></div><div class="az-guardian"><img src="./assets/aztec/guardian.svg?v=2" alt="" width="160" height="224"></div><ul class="az-seats" aria-label="Riders in the courtyard"></ul></div></section></div>';
   arena=modal.querySelector('#az-arena');
  }else modal.append(arena);
  document.body.append(modal);
@@ -41,16 +42,22 @@
  <p class="az-hint">Your party can see what you type in the answer box.</p>
  <form id="az-entry-form">
  <label for="az-nickname">Nickname</label><input id="az-nickname" maxlength="40" required autocomplete="nickname" placeholder="Your name">
- <div class="az-joingroup"><label class="az-join-label" for="az-code">Invite code<input id="az-code" autocapitalize="characters" maxlength="6" spellcheck="false" autocomplete="off" placeholder="Room code"></label>
+ <div class="az-joingroup"><label class="az-join-label" for="az-code">Invite code<input id="az-code" autocapitalize="characters" maxlength="6" spellcheck="false" autocomplete="off" placeholder="2-digit code"></label>
  <button class="az-btn az-btn--bright" type="submit">Join party</button></div>
  <button class="az-btn" id="az-create" type="button">Host a party</button>
  </form>
  <details class="az-rules"><summary>How to play</summary><ul><li>Enter an answer on your turn to pass the fuse. The shared fuse keeps burning.</li><li>Valid answers can only be used once per prompt. Rare answers earn progress toward another heart.</li><li>If the fuse runs out on your turn, you lose a heart. Last rider with a heart wins.</li></ul></details>
  </section>
+ <section class="az-pending" hidden aria-label="Join request">
+ <p class="az-kicker">REQUEST SENT</p><h2>Waiting for the host</h2>
+ <p>Your host needs to approve your request before you can join.</p>
+ <button class="az-btn" id="az-cancel-request" type="button">Cancel request</button>
+ </section>
  <section class="az-lobby" hidden aria-label="Private room">
- <div class="az-ticket"><div><p class="az-kicker">Private invite code</p><strong id="az-room-code"></strong></div>
+ <div class="az-ticket"><div><p class="az-kicker">Room code</p><strong id="az-room-code"></strong></div>
  <div class="az-invite-actions"><button class="az-btn" id="az-copy" type="button">Copy code</button><button class="az-btn" id="az-share" type="button">Share invite</button></div></div>
  <p id="az-lobby-hint" class="az-hint"></p>
+ <section class="az-requests" hidden aria-labelledby="az-requests-label"><h3 id="az-requests-label" tabindex="-1">Join requests</h3><ul id="az-requests-list" aria-live="polite"></ul></section>
  <details class="az-settings"><summary>Room settings</summary><p id="az-settings-summary" class="az-hint"></p><form id="az-settings-form" hidden><div class="az-options"></div><button class="az-btn" type="submit">Save rules</button></form></details>
  <div class="az-toolbar"><button id="az-start" class="az-btn az-btn--bright" type="button">Dispatch Trolley</button></div>
  </section>
@@ -190,26 +197,8 @@
  }
  motion.addEventListener('change',()=>{if(motion.matches&&handoffEffect)clearHandoff()});
  function animateTimeout(name){
-  const seat=seatFor(name),pit=q('.az-pit'),guardian=q('.az-guardian');
-  if(!seat||!pit||!guardian)return;
-  const a=guardian.getBoundingClientRect(),b=seat.getBoundingClientRect(),p=pit.getBoundingClientRect();
-  const cx=a.left+a.width*.5,cy=a.top+a.height*.68,x=b.left+b.width*.5,y=b.top+b.height*.62;
-  const dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy);
-  if(!d||!p.width)return;
-  const reach=.58,stepX=dx*reach,stepY=dy*reach;
-  const spear=document.createElement('i');spear.className='az-jab';spear.setAttribute('aria-hidden','true');
-  spear.style.cssText='left:'+(cx-p.left)+'px;top:'+(cy-p.top)+'px;width:'+(d*(1-reach))+'px;--aim:'+Math.atan2(dy,dx)+'rad;--step-x:'+stepX+'px;--step-y:'+stepY+'px';
-  pit.append(spear);setTimeout(()=>spear.remove(),755);
-  if(guardian.animate){
-   const heading=Math.abs(dx)>12?Math.sign(dx):Math.sign(dy)||1;
-   guardian.animate([
-    {translate:'0 0',rotate:'0deg',offset:0},
-    {translate:(-dx*.035)+'px '+(-dy*.035)+'px',rotate:(-heading*4)+'deg',offset:.13},
-    {translate:stepX+'px '+stepY+'px',rotate:(heading*15)+'deg',offset:.55},
-    {translate:stepX+'px '+stepY+'px',rotate:(heading*11)+'deg',offset:.65},
-    {translate:'0 0',rotate:'0deg',offset:1}
-   ],{duration:740,easing:'linear'});
-  }
+  const target=seatFor(name),guardian=q('.az-guardian');
+  if(target&&guardian)globalThis.SanAztecGuardian?.play(guardian,target);
  }
  function prepareImpact(){
   const ev=room?.latest;
@@ -227,6 +216,7 @@
   if(headingHome)return;
   const newImpact=prepareImpact();
   q('.az-entry').hidden=Boolean(room||session);
+  q('.az-pending').hidden=!session?.pending||Boolean(room);
   q('.az-lobby').hidden=!room||room.phase!=='lobby';
   const inMatch=!!room&&isPlaying(room.phase),finished=!!room&&isFinished(room.phase);
   const boarding=inMatch&&Number(room?.boardingMs)>0;
@@ -266,7 +256,8 @@
   const turn=room.players?.find(u=>u.active||u.turn);
   const settings=room.settings||{};
   if(p==='lobby'){
-   q('#az-room-code').textContent=room.code;
+   q('#az-room-code').textContent=room.shortCode??room.code;
+   renderRequests(host?room.pendingJoins:[]);
    q('#az-start').hidden=!host;q('#az-start').disabled=dispatching||!room.canStart;
    const riders=room.players?.length??0;
    q('#az-lobby-hint').textContent=riders<2?'Share the code with a friend to get started.':host?'Start whenever you like.':'Waiting for the host to start.';
@@ -399,6 +390,51 @@
  function clearSpeech(){
   clearTimeout(speechTimer);speechTimer=0;queuedSpeech=null;localSpeech=null;
  }
+ let requestSignature='';
+ function renderRequests(items=[]){
+  const region=q('.az-requests'),list=q('#az-requests-list');
+  region.hidden=!items.length;
+  const signature=JSON.stringify(items);
+  if(signature===requestSignature)return;
+  requestSignature=signature;
+  const active=document.activeElement;
+  const hadFocus=list.contains(active);
+  const activeId=active?.dataset?.requestId;
+  const activeAction=active?.dataset?.review;
+  list.replaceChildren();
+  for(const item of items){
+   const li=document.createElement('li');
+   const name=document.createElement('span');name.textContent=item.name;li.append(name);
+   for(const [action,caption] of [['admit','Approve'],['deny','Decline']]){
+    const button=document.createElement('button');button.type='button';button.className='az-btn';
+    button.textContent=caption;button.dataset.requestId=item.requestId;button.dataset.review=action;
+    button.setAttribute('aria-label',caption+' '+item.name);li.append(button);
+   }
+   list.append(li);
+  }
+  if(hadFocus){
+   const buttons=Array.from(list.querySelectorAll('button'));
+   (buttons.find(b=>b.dataset.requestId===activeId&&b.dataset.review===activeAction)??buttons[0]??q('#az-start')).focus();
+  }
+ }
+ function clearPending(text){
+  q('#az-code').value=session?.code??'';setSession(null);setAddress(null);room=null;syncing=false;status(text);render();
+  q('#az-code').focus({preventScroll:true});
+ }
+ q('#az-requests-list').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-review]');
+  if(button)void act(button.dataset.review,{requestId:button.dataset.requestId});
+ });
+ q('#az-cancel-request').addEventListener('click',async()=>{
+  if(!session?.pending||dispatching)return;
+  const button=q('#az-cancel-request');button.disabled=true;dispatching=true;epoch++;activePoll?.abort();
+  try{
+   const result=await req('withdraw');
+   if(result.ok)clearPending('Join request canceled.');
+   else status(message(result.error,'Couldn’t cancel. Try again in a moment.'));
+  }catch{status('Couldn’t cancel. Try again in a moment.')}
+  finally{dispatching=false;button.disabled=false;schedule()}
+ });
  async function req(action,extra={},signal=AbortSignal.timeout(8000)) {
   const url=new URL(api),init={cache:'no-store',credentials:'omit',headers:{},signal};
   if(session) init.headers.Authorization='Bearer '+session.token;
@@ -433,6 +469,12 @@
   try{
    const data=await req(null,{},controller.signal);
    if(id!==epoch||dispatching||!session)return;
+   if(session.pending&&!data.room){
+    if([401,403,404,410].includes(data.http))clearPending(message(data.error,'Your request is no longer available.'));
+    else if(Date.now()>=session.until)clearPending('The host hasn’t approved this request. Check the code or try again.');
+    return;
+   }
+   if(data.room&&session.pending){setSession({token:session.token,code:data.room.code});setAddress(session.code);status('');}
    if(data.room){const turnChanged=isPlaying(room?.phase)&&room.turnKey!==data.room.turnKey;room=data.room;if(syncing||turnChanged||q('#az-status').textContent==='Connecting to your party…')status('');syncing=false;render()}
    else if([401,403,404,410].includes(data.http)){
     q('#az-code').value=session.code;setSession(null);room=null;syncing=false;status('This party is no longer available. You can join another or host a new one.');render();
@@ -446,6 +488,9 @@
   dispatching=true;epoch++;activePoll?.abort();render();status('');
   try{
    const data=await req(action,extra);
+   if(data.pending&&data.token&&data.code){
+    setSession({token:data.token,code:data.code,pending:true,until:Date.now()+120000});render();q('#az-cancel-request').focus({preventScroll:true});
+   }
    if(data.token&&data.room?.code){setSession({token:data.token,code:data.room.code});setAddress(session.code)}
    if(data.room)room=data.room;
    if(!data.ok){status(message(data.error,'That didn’t go through. Please try again.'));return null}
@@ -467,7 +512,7 @@
  async function enter(action){
   const name=q('#az-nickname').value.trim(),code=cleanCode(q('#az-code').value);
   if(!name){q('#az-nickname').focus();status('Enter a nickname first.');return}
-  if(action==='join'&&code.length!==6){q('#az-code').focus();status('Enter the invite code your friend sent you.');return}
+  if(action==='join'&&!validCode(code)){q('#az-code').focus();status('Enter the invite code your friend sent you.');return}
   put(localStorage,nameKey,name);await act(action,{name,...(action==='join'?{code}:{})});
  }
  q('#az-entry-form').addEventListener('submit',e=>{e.preventDefault();enter('join')});
@@ -496,22 +541,23 @@
   if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return}
   const temp=document.createElement('textarea');temp.value=text;temp.readOnly=true;temp.style.position='absolute';temp.style.opacity='0';panel.append(temp);temp.select();const ok=document.execCommand('copy');temp.remove();if(!ok)throw Error('copy');
  }
- q('#az-copy').addEventListener('click',async()=>{try{await copy(room.code);status('Invite code copied.')}catch{status('Invite code: '+room.code)}});
+ q('#az-copy').addEventListener('click',async()=>{try{await copy(room.shortCode??room.code);status('Room code copied.')}catch{status('Room code: '+(room.shortCode??room.code))}});
  q('#az-share').addEventListener('click',async()=>{
   const url=roomUrl(room.code).href;
   try{if(navigator.share){await navigator.share({title:'San Krillion · Aztec Mode',text:'Join my private San Krillion party.',url});return}await copy(url);status('Invite link copied.')}
-  catch(e){if(e.name!=='AbortError')status('Send your friend this invite code: '+room.code)}
+  catch(e){if(e.name!=='AbortError')status('Send your friend this room code: '+(room.shortCode??room.code))}
  });
  function showParty(){
   if(modal.open)return;
   const sun=globalThis.Mesa?.sunAngle(new Date());
   modal.dataset.light=Number.isFinite(sun)?(sun>=-6&&sun<=6?'sunset':sun>6?'day':'night'):'night';
   modal.showModal();
+  if(!motion.matches)void globalThis.SanAztecGuardian?.prepare(q('.az-guardian'));
   clearInterval(clockTicker);clockTicker=setInterval(tickClock,85);
   render();
   if(session){status('Connecting to your party…');requireSync();schedule()}
   else if(matchMedia('(any-pointer: coarse)').matches)q('#az-title').focus({preventScroll:true});
-  else if(invite.length===6)q('#az-code').focus({preventScroll:true});
+  else if(validCode(invite))q('#az-code').focus({preventScroll:true});
   else q('#az-nickname').focus({preventScroll:true});
  }
  function dismissParty(){
@@ -538,6 +584,7 @@
   backdropPointer=false;syncing=false;pendingSync=false;clearSpeech();clearHandoff();lastFuseTurn=null;
   clearTimeout(pollId);clearInterval(clockTicker);clearTimeout(impactTimer);impact=null;epoch++;activePoll?.abort();
   globalThis.SanAztecWin?.clear();
+  globalThis.SanAztecGuardian?.stop();
   globalThis.SanAztecArrival?.update(null);
  });
  modal.addEventListener('cancel',goHome);
@@ -545,9 +592,9 @@
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)requireSync()});
  window.addEventListener('offline',requireSync);
  window.addEventListener('online',requireSync);
- if(session&&invite.length===6&&session.code!==invite){setSession(null)}
+ if(session&&validCode(invite)&&session.code!==invite){setSession(null)}
  q('#az-nickname').value=stored(localStorage,nameKey)||'';
- if(invite.length===6)q('#az-code').value=invite;
+ if(validCode(invite))q('#az-code').value=invite;
  if(!standalone){
   const mount=()=>{
    const form=document.querySelector('#board-form');
@@ -562,6 +609,6 @@
   if(main)new MutationObserver(mount).observe(main,{childList:true});
   mount();
  }
- if(standalone||invite.length===6)showParty();
+ if(standalone||validCode(invite))showParty();
  window.addEventListener('pageshow',e=>{if(e.persisted)requireSync()});
 })();
