@@ -32,7 +32,7 @@ function confirmShorthand(q,raw,answer){
  if(key===norm(candidate.names[0])||names.length<2)return null;
  return norm(names[0])===key||(key==='frisbee'&&norm(candidate.names[0])==='ultimatefrisbee')?candidate:null;
 }
-// Last-name shorthand is useful on people prompts, not on buildings, teams or courses.
+// First- or last-name shorthand is useful on people prompts, not on buildings, teams or courses.
 function asksForPerson(q){
  const title=String(q.q||q.prompt||'').trim();
  if(/^name\s+(?:someone|anyone|(?:an?|any)\s+(?:player|professor|lecturer|coach|artist|athlete|presenter|person|member))\b/i.test(title))return true;
@@ -52,8 +52,8 @@ function findSurnames(q,index){
   if(parts.length>2&&suffixes.has(norm(parts.at(-1))))parts.pop();
   if(parts.length<2||!parts.every(part=>nameWord.test(part)))continue;
   let start=parts.length-1;
-  const keys=[norm(parts[start])];
-  while(start>1&&particles.has(norm(parts[start-1]))){start--;keys.push(norm(parts.slice(start).join(' ')))}
+  const keys=new Set([norm(parts[start]),norm(parts[0])]);
+  while(start>1&&particles.has(norm(parts[start-1]))){start--;keys.add(norm(parts.slice(start).join(' ')))}
   for(const k of keys){
    if(!k)continue;
    if(!map.has(k))map.set(k,[]);
@@ -63,7 +63,7 @@ function findSurnames(q,index){
  for(const list of map.values())list.sort((a,b)=>a.names[0].localeCompare(b.names[0]));
  return map;
 }
-function surnameSuggestions(q,v){
+function personNameSuggestions(q,v){
  const parts=String(v).trim().split(/\s+/);
  if(!parts.length||!parts.every(part=>nameWord.test(part)))return [];
  const index=questionIndex(q);
@@ -161,5 +161,5 @@ function starLight(seconds,id){
 function score(rows){return rows.reduce((s,r)=>s+r.points,0)}
 function streak(results,today){let day=results[today]?today:shift(today,-1),n=0;while(results[day]){n++;day=shift(day,-1)}return n}
 function summary(day,rows){return `San Krillion #${number(day)} · ${score(rows)}/700\n`+distanceLabel(distance(rows))+' from Hepner Hall\n'+rows.map(r=>badge(r.points).symbol).join('')+'\n7 stops · SDSU deep-cut trivia'}
-scope.Mesa={cityDate,shift,number,norm,dist,match,confirmShorthand,suggest,surnameSuggestions,tier,badge,rarity,TIERS,route,journeyRoute,questionRoute,rideDistance,distance,distanceLabel,sunAngle,skyWindow,starLight,score,streak,summary};
+scope.Mesa={cityDate,shift,number,norm,dist,match,confirmShorthand,suggest,personNameSuggestions,surnameSuggestions:personNameSuggestions,tier,badge,rarity,TIERS,route,journeyRoute,questionRoute,rideDistance,distance,distanceLabel,sunAngle,skyWindow,starLight,score,streak,summary};
 })(typeof module==='object'?module.exports:globalThis);

@@ -541,7 +541,8 @@ function forQuestion(r,id){
  const base=SanCollegeDining.enrich(SAN_GREEK_ALIASES.enrich(checkedDepthQuestion(r,id)||scoredQuestion(bankFor(r).find(q=>q.id===id),r)));
  const club=r.day==='2026-12-16'&&id==='sprint-club-association'?WEEK_BANK.find(v=>v.id==='week-student-clubs'):null;
  const enriched=SanVerifiedCampus.enrich(base,r,club);
- const q=r.mode==='practice'?enriched:SAN_JANUARY_ACCESSIBLE.enrich(SAN_DECEMBER_ACCESSIBLE.word(enriched,r.day),r.day);
+ const scoped=r.mode==='practice'?enriched:SAN_JANUARY_ACCESSIBLE.enrich(SAN_DECEMBER_ACCESSIBLE.word(enriched,r.day),r.day);
+ const q=SanAnswerExpansion.apply(scoped,r);
  if(!q||r.mode==='practice'||r.day!=='2026-12-14'||id!=='campus2')return q;
  return {...q,a:[...q.a,...DEC14_PAVILION_ANSWERS]};
 }
@@ -600,7 +601,7 @@ function renderRound(focusInput=false){
   }
   if(!suggestions.length)return;
   if(e.key==='Escape'){e.preventDefault();clearCorrection();return}
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();chosenSuggestion=(chosenSuggestion+(e.key==='ArrowDown'?1:suggestions.length-1))%suggestions.length;drawCorrection()}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();chosenSuggestion=chosenSuggestion<0?(e.key==='ArrowDown'?0:suggestions.length-1):(chosenSuggestion+(e.key==='ArrowDown'?1:suggestions.length-1))%suggestions.length;drawCorrection()}
  });
  if(s.deadline){tick();if(!state.reveal)timer=setInterval(tick,150)}
  if(!s.reveal&&(focusInput||matchMedia('(any-pointer:fine)').matches)&&entry.isConnected){entry.focus({preventScroll:true});}
@@ -690,8 +691,14 @@ function submit(){
  // Any expansion or alternate label is a proposal, never an automatic score.
  if(a&&key===M.norm(a.names[0])&&!SAN_GREEK_ALIASES.symbolic(q,v)){lock(a,'answer',v);return}
  clearCorrection();
- const surnames=M.surnameSuggestions(q,v);
- suggestions=surnames.length?[...new Set([...(a?[a]:[]),...surnames])]:a?[a]:SAN_GREEK_ALIASES.ambiguous(q,v)?[]:M.suggest(q,v);
+ const partials=M.personNameSuggestions(q,v);
+ const people=partials.length?[...new Set([...(a?[a]:[]),...partials])]:[];
+ if(people.length>6){
+  $('#feedback').textContent='More than one match. Type a full name.';
+  inp.focus({preventScroll:true});return;
+ }
+ suggestions=people.length?people:a?[a]:SAN_GREEK_ALIASES.ambiguous(q,v)?[]:M.suggest(q,v);
+ if(people.length>1)chosenSuggestion=-1;
  suggestionKey=key;
  if(suggestions.length){drawCorrection();inp.focus({preventScroll:true})}
  else {
