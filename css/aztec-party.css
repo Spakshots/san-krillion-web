@@ -239,5 +239,4 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
 
 
 .az-invite-actions{position:relative}
-.az-copy-feedback{position:absolute;z-index:3;inset-inline-end:0;top:calc(100% + .3rem);width:max-content;max-width:min(65vw,230px);pointer-events:none;padding:.32rem .56rem;border:1px solid #b48b79;border-radius:5px;background:#2e1c22;color:#ffe6c9;font-size:.78rem;box-shadow:0 2px 6px #190d1c80}
-.az-copy-feedback:empty{padding:0;border:0;box-shadow:none}
+.az-copy-feedback{position:absolute;z-index:3;inset-inline-end:0;top:calc(100% + .32rem);width:max-content;max-width:min(65vw,230px);pointer-events:none;color:#fff;font-size:.75rem;line-height:1.2;text-shadow:0 1px 3px #190d1c}
