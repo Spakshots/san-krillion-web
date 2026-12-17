@@ -44,7 +44,7 @@
  <div class="az-invite-actions"><button class="az-btn" id="az-copy" type="button">Copy code</button><button class="az-btn" id="az-share" type="button">Share invite</button></div></div>
  <p id="az-lobby-hint" class="az-hint"></p>
  <details class="az-settings"><summary>Room settings</summary><p id="az-settings-summary" class="az-hint"></p><form id="az-settings-form" hidden><div class="az-options"></div><button class="az-btn" type="submit">Save rules</button></form></details>
- <div class="az-toolbar"><button id="az-ready" class="az-btn" type="button">Ready</button><button id="az-start" class="az-btn az-btn--bright" type="button">Start match</button></div>
+ <div class="az-toolbar"><button id="az-ready" class="az-btn" type="button">Ready</button><button id="az-start" class="az-btn az-btn--bright" type="button">Dispatch Trolley</button></div>
  </section>
  <section class="az-game" hidden aria-label="Party match">
  <div class="az-stage"><p class="az-kicker">CURRENT PROMPT</p><h3 id="az-prompt" tabindex="-1"></h3><p class="az-turn" aria-live="polite"></p></div>
@@ -77,7 +77,12 @@
   if(code)url.searchParams.set('code',code);else url.searchParams.delete('code');
   if(url.href!==location.href)history.replaceState(history.state,'',url);
  }
- function schedule(){clearTimeout(pollId);if(session)pollId=setTimeout(async()=>{await refresh();schedule()},document.hidden?2500:isPlaying(room?.phase)?900:1750)}
+ function schedule(){
+  clearTimeout(pollId);if(!session)return;
+  const boarding=Number(room?.boardingMs)||0;
+  const delay=document.hidden?2500:boarding>0?Math.max(120,Math.min(500,boarding+30)):isPlaying(room?.phase)?900:1750;
+  pollId=setTimeout(async()=>{await refresh();schedule()},delay);
+ }
  function isPlaying(p){return ['playing','match','active'].includes(p)}
  function isFinished(p){return ['finished','over','ended'].includes(p)}
  function render(){
@@ -89,10 +94,12 @@
   q('#az-footer').hidden=!session;
   controls.forEach(s=>{q(s).disabled=dispatching});
   renderArena();
+  globalThis.SanAztecArrival?.update(room);
   if(!room)return;
   const p=room.phase, me=room.players?.find(u=>u.you);
   const host=room.isHost??me?.host;
-  const mine=Boolean(room.turnIsYou??me?.active);
+  const boarding=Number(room.boardingMs)>0;
+  const mine=!boarding&&Boolean(room.turnIsYou??me?.active);
   const turn=room.players?.find(u=>u.active||u.turn);
   const settings=room.settings||{};
   if(p==='lobby'){
@@ -108,13 +115,13 @@
   if(isPlaying(p)){
    const began=!isPlaying(phase);
    const prompt=typeof room.prompt==='string'?room.prompt:room.prompt?.text || room.prompt?.prompt || '';
-   q('#az-prompt').textContent=prompt||'The arena is preparing…';
-   const label=mine?'Your turn':turn?.name?turn.name+' has the fuse':'Waiting for the next turn';
+   q('#az-prompt').textContent=prompt||(boarding?'Trolley dispatched…':'The arena is preparing…');
+   const label=boarding?'Riders are on their way to the arena.':mine?'Your turn':turn?.name?turn.name+' has the fuse':'Waiting for the next turn';
    if(label!==lastSpeaker){q('.az-turn').textContent=label;lastSpeaker=label}
    const answer=q('#az-answer'),previous=!answer.disabled;
    answer.disabled=!mine;answer.placeholder=mine?'Type an answer…':'Waiting for your turn…';q('#az-guess button').disabled=dispatching||!mine;
    if(prompt!==lastPrompt){answer.value='';lastPrompt=prompt}
-   if(document.activeElement===panel||document.activeElement===document.body||document.activeElement?.closest('[hidden]')){
+   if(document.activeElement===panel||document.activeElement===document.body||document.activeElement?.matches('#az-prompt')||document.activeElement?.closest('[hidden]')){
     if(mine&&!previous&&!matchMedia('(any-pointer: coarse)').matches)answer.focus({preventScroll:true});
     else if(began)q('#az-prompt').focus({preventScroll:true});
    }

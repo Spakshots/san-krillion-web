@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225" width="1600" height="900" shape-rendering="crispEdges">
+<defs>
+ <g id="split"><path d="M9 57h4V43h3V32h3v-9h4v-8h-5v6h-4v9h-3v8H9zM18 12h5V8h13V5h13V2h17v3h-5v3H47v4h-9v5h-6v5h-7v-5h-7zM14 17H9v-5H0V9h13v3h6v6h-5zM10 32H2v-6h12v4h-4zM19 26h7v-4h17v3H32v5h-8v5h-5zM15 40h7v-5h15v3h-9v5h-7v4h-6z"/></g>
+ <g id="leaf"><path d="M17 38h2V18h2v-2h4v-3h5V9h4V6h9V3h-9v3h-8V4h-7V2h-8v3H0v7h10v2h6v5h1z"/><path fill="#496341" opacity=".65" d="M18 7h2v9h-2zm5 0h3v2h-3zm-14 1h6v2H9z"/></g>
+ <g id="tendrils"><path fill="none" stroke="#182e2c" stroke-width="2" d="M7 0v17h3v13H7v11h4v11h-3v13h3v10h-2v8m19-83v14h4v11h-3v10h3v15h-3v7"/><path fill="#2a4737" d="M6 20H0v-4h6zm5 17h6v4h-6zM6 50H0v-4h6zm5 13h7v3h-7zm20-47h6v3h-6zm-3 17h-6v-4h6zm4 13h7v4h-7z"/></g>
+</defs>
+<style>.frond{transform-box:fill-box;transform-origin:bottom center;animation:sway 4.8s ease-in-out infinite alternate}.f2{animation-delay:-1.6s}.f3{animation-delay:-2.7s}.vines{transform-box:fill-box;transform-origin:top center;animation:vines 4.7s ease-in-out infinite alternate}.glow{animation:glow 4.3s ease-in-out infinite alternate}@keyframes sway{to{transform:rotate(-4deg)}}@keyframes vines{to{transform:rotate(-3deg)}}@keyframes glow{to{transform:translate(3px,-8px);opacity:.17}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<path fill="#18302f" opacity=".74" d="M0 0h400v13h-18v6h-14v3h-19v-4h-21v-5h-26v-4h-29v-3h-37v-3h-20v4h-27v4h-29v4h-26v3h-17v5H96v5H79v-4H62v6H42v5H27v8H11v9H0z"/>
+<path fill="#11272a" d="M0 0h150v5h-19v4h-21v5H95v4H74v-3H62v7H45v7H28v7h-9v16H9v28H0zm400 0H282v4h23v5h20v5h13v5h17v7h11v-5h9v12h12v14h8v18h5z"/>
+<path fill="#1d3831" opacity=".92" d="M0 17h22v19h-4v23h-5v22H7v21H0zm400 0h-22v20h4v23h6v15h3v23h9z"/>
+<g class="vines" fill="#1a352e"><use href="#tendrils" transform="translate(20 23) scale(.85)"/><use href="#tendrils" transform="translate(351 19) scale(1 .87)"/></g>
+<path fill="#192f2c" d="M0 151h8v8h9v12h11v10h13v11h12v13h15v7h19v13H0zm400-3h-8v11h-9v10h-13v11h-12v13h-11v13h-16v9h-23v10h92z"/>
+<g transform="translate(-11 157) scale(1.15)" fill="#264434"><g class="frond"><use href="#split"/></g></g>
+<g transform="translate(52 200) scale(.72)" fill="#1c372d"><g class="frond f2"><use href="#leaf"/></g></g>
+<g transform="translate(48 184) scale(.8)" fill="#30513a"><g class="frond f3"><use href="#leaf"/></g></g>
+<g transform="translate(407 158) scale(-1.25 1.18)" fill="#274634"><g class="frond f3"><use href="#split"/></g></g>
+<g transform="translate(382 197) scale(-.88 .75)" fill="#3d5d3a"><g class="frond f2"><use href="#leaf"/></g></g>
+<g transform="translate(345 201) scale(-.72 .85)" fill="#25452f"><g class="frond"><use href="#leaf"/></g></g>
+<path fill="#142828" opacity=".74" d="M0 216h34v3h44v3h17v3H0zm400 0h-38v3h-44v3h-17v3h99z"/>
+<g fill="#e5da82" opacity=".6"><path class="glow" d="M34 179h1v1h-1zm48 28h1v1h-1zm277-22h1v1h-1z"/><path class="glow f2" d="M14 164h1v1h-1zm367 8h1v1h-1z"/></g>
+</svg>
