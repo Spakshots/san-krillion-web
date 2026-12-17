@@ -1,0 +1,233 @@
+/* Invite-code party UI. The server, not the browser, decides every move. */
+(() => {
+ 'use strict';
+ const api=new URL(globalThis.SAN_AZTEC_API || 'https://san-krillion-aztec.idealpark8192.chatgpt.site/api/aztec-party',location.href);
+ const key='sk-aztec-party-v1', nameKey='sk-aztec-name-v1';
+ const trolley='<svg aria-hidden="true" viewBox="0 0 120 47" shape-rendering="crispEdges"><path fill="#2e1425" d="M12 9h10V5h79v5h9v7h6v24H4V17h8zM24 41h16v6H24zm56 0h16v6H80z"/><path fill="#a82039" d="M10 17h7v-6h86v6h7v18H10z"/><path fill="#df4a54" d="M14 18h94v10H14z"/><path fill="#ffc49c" d="M21 8h80v3H21zM14 29h93v3H14z"/><path fill="#3e2332" d="M18 17h17v12H18zm22 0h16v12H40zm21 0h16v12H61zm21 0h17v12H82z"/><path fill="#ffdba6" d="M20 19h13v8H20zm22 0h12v8H42zm21 0h12v8H63zm21 0h13v8H84zM108 30h6v6h-6z"/><path fill="#702236" d="M54 6l5-6h8l-6 6z"/><path fill="#ffc49c" d="M60 0h15v2H60z"/></svg>';
+ const $=(selector,base=document)=>base.querySelector(selector);
+ const stored=(storage,k)=>{try{return storage===localStorage?localStorage.getItem(k):sessionStorage.getItem(k)}catch{return null}};
+ const put=(storage,k,value)=>{try{value==null?storage.removeItem(k):storage.setItem(k,value)}catch{}};
+ const cleanCode=value=>String(value??'').toUpperCase().replace(/[^A-HJ-NP-Z]/g,'').slice(0,6);
+ let session=null,room=null,dispatching=false,polling=false,pollId=null,epoch=0,failures=0,phase='',lastSpeaker='',lastPrompt='',pageWasOpen=false;
+ try{const saved=JSON.parse(stored(sessionStorage,key)||'null');if(saved?.token&&saved?.code)session=saved}catch{}
+ const dialog=document.createElement('dialog');
+ dialog.id='az-dialog';
+ dialog.setAttribute('aria-labelledby','az-title');
+ dialog.innerHTML=`<header class="az-head"><p class="az-kicker">San Krillion / Friends only</p>
+ <h2 id="az-title" tabindex="-1">Aztec Mode</h2><button class="az-close" type="button" aria-label="Close Aztec Mode">×</button></header>
+ <div class="az-body">
+ <section class="az-entry" aria-label="Find your private party">
+ <p>Pass the trolley. Keep your last heart.</p>
+ <form id="az-entry-form">
+ <label for="az-nickname">Nickname</label><input id="az-nickname" maxlength="40" required autocomplete="nickname" placeholder="Your name">
+ <div class="az-joingroup"><label class="az-join-label" for="az-code">Invite code<input id="az-code" autocapitalize="characters" maxlength="6" spellcheck="false" autocomplete="off" placeholder="Room code"></label>
+ <button class="az-btn az-btn--bright" type="submit">Join party</button></div>
+ <button class="az-btn" id="az-create" type="button">Host a party</button>
+ </form>
+ <details class="az-rules"><summary>How to play</summary><ul><li>Enter an answer on your turn to pass the trolley. The fuse keeps burning.</li><li>Valid answers can only be used once per prompt. Rare answers earn progress toward another heart.</li><li>If the fuse runs out on your turn, you lose a heart. Last rider with a heart wins.</li></ul></details>
+ </section>
+ <section class="az-lobby" hidden aria-label="Private room">
+ <div class="az-ticket"><div><p class="az-kicker">Private invite code</p><strong id="az-room-code"></strong></div>
+ <div class="az-invite-actions"><button class="az-btn" id="az-copy" type="button">Copy code</button><button class="az-btn" id="az-share" type="button">Share invite</button></div></div>
+ <p id="az-lobby-hint" class="az-hint"></p>
+ <details class="az-settings"><summary>Room settings</summary><p id="az-settings-summary" class="az-hint"></p><form id="az-settings-form" hidden><div class="az-options"></div><button class="az-btn" type="submit">Save rules</button></form></details>
+ <div class="az-toolbar"><button id="az-ready" class="az-btn" type="button">Ready</button><button id="az-start" class="az-btn az-btn--bright" type="button">Dispatch trolley</button></div>
+ </section>
+ <section class="az-game" hidden aria-label="Party match">
+ <div class="az-stage"><p class="az-kicker">On the tracks</p><h3 id="az-prompt"></h3><p class="az-turn" aria-live="polite"></p><div class="az-trolley">${trolley}</div></div>
+ <form id="az-guess"><label class="az-answer-label" for="az-answer">Your answer</label><div class="az-guessform"><input maxlength="160" id="az-answer" placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send"><button class="az-btn az-btn--bright" type="submit">Pass</button></div></form>
+ <p class="az-event" role="status"></p><div id="az-used-panel"><h4 class="az-answers-title">Already used</h4><ul class="az-answers"></ul></div>
+ </section>
+ <section class="az-winner" hidden aria-label="Match result"><h3 id="az-winner-name"></h3><p class="az-hint">Party results don’t affect the daily leaderboard.</p><button id="az-rematch" class="az-btn az-btn--bright" type="button">Rematch</button></section>
+ <ul class="az-players" aria-label="Riders" hidden></ul>
+ <div class="az-toolbar" id="az-footer" hidden><button id="az-leave" class="az-btn" type="button">Leave party</button></div>
+ <p id="az-status" class="az-status" role="status"></p>
+ </div>`;
+ document.body.append(dialog);
+ const q=s=>$(s,dialog), status=msg=>{if(q('#az-status').textContent!==msg)q('#az-status').textContent=msg};
+ const controls=['#az-create','#az-entry-form button[type=submit]','#az-ready','#az-start','#az-rematch','#az-settings-form button','#az-leave','#az-guess button'];
+ const options=[
+  ['lives','Starting hearts',1,5],['heartCap','Heart cap',1,9],['pointsPerHeart','Points per heart',100,2000],
+  ['seats','Seats',2,16],['minTurn','Minimum turn (seconds)',3,20],['fuseMin','Shortest fresh fuse',5,40],['fuseMax','Longest fresh fuse',5,60]
+ ];
+ for(const [key,label,min,max] of options){
+  const lab=document.createElement('label'),input=document.createElement('input');
+  input.type='number';input.required=true;input.min=min;input.max=max;input.step=1;input.name=key;
+  lab.append(label,input);q('.az-options').append(lab);
+ }
+ const roomUrl=code=>{const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('aztec',code);return url};
+ function setSession(next){
+  session=next;put(sessionStorage,key,session?JSON.stringify(session):null);
+ }
+ function setAddress(code){
+  const url=new URL(location.href);
+  if(code)url.searchParams.set('aztec',code);else url.searchParams.delete('aztec');
+  if(url.href!==location.href)history.replaceState(history.state,'',url);
+ }
+ function attachLaunch(){
+  const form=$('#board-form');
+  if(!form||form.nextElementSibling?.classList.contains('az-launch'))return;
+  const button=document.createElement('button');
+  button.className='az-launch';button.type='button';button.innerHTML=trolley+'<span>Aztec Mode</span>';
+  button.addEventListener('click',open);form.after(button);
+ }
+ function open(){
+  if(dialog.open)return;
+  const code=cleanCode(new URL(location.href).searchParams.get('aztec'));
+  if(session&&code&&session.code!==code){setSession(null);room=null}
+  q('#az-nickname').value=stored(localStorage,nameKey)||'';
+  if(code)q('#az-code').value=code;
+  dialog.showModal();
+  render();
+  if(session){status('Connecting to your party…');refresh()} else if(!matchMedia('(any-pointer: coarse)').matches)q('#az-nickname').focus({preventScroll:true});
+  schedule();
+ }
+ function schedule(){clearTimeout(pollId);if(dialog.open&&session)pollId=setTimeout(async()=>{await refresh();schedule()},document.hidden?2500:isPlaying(room?.phase)?900:1750)}
+ function isPlaying(p){return ['playing','match','active'].includes(p)}
+ function isFinished(p){return ['finished','over','ended'].includes(p)}
+ function render(){
+  q('.az-entry').hidden=Boolean(room||session);
+  q('.az-lobby').hidden=!room||room.phase!=='lobby';
+  q('.az-game').hidden=!room||!isPlaying(room.phase);
+  q('.az-winner').hidden=!room||!isFinished(room.phase);
+  q('.az-players').hidden=!room;
+  q('#az-footer').hidden=!session;
+  controls.forEach(s=>{q(s).disabled=dispatching});
+  if(!room)return;
+  const p=room.phase, me=room.players?.find(u=>u.you);
+  const host=room.isHost??me?.host;
+  const mine=Boolean(room.turnIsYou??me?.active);
+  const turn=room.players?.find(u=>u.active||u.turn);
+  const settings=room.settings||{};
+  if(p==='lobby'){
+   q('#az-room-code').textContent=room.code;
+   q('#az-start').hidden=!host;q('#az-start').disabled=dispatching||!room.canStart;
+   q('#az-ready').hidden=!me;q('#az-ready').textContent=me?.ready?'Not ready':'Ready';q('#az-ready').setAttribute('aria-pressed',String(Boolean(me?.ready)));
+   const allReady=(room.players?.length??0)>=2&&room.players.every(v=>v.ready);
+   q('#az-lobby-hint').textContent=allReady?(host?'All riders are ready.':'Waiting for the host to dispatch the trolley.'):(room.players?.length??0)<2?'Share the code with a friend to get started.':'Waiting for riders to mark themselves ready.';
+   const editor=q('#az-settings-form');editor.hidden=!host;editor.elements.namedItem('seats').min=Math.max(2,room.players?.length??2);
+   q('#az-settings-summary').textContent=[settings.seats&&settings.seats+' seats',settings.lives&&settings.lives+' starting hearts',settings.pointsPerHeart&&settings.pointsPerHeart+' points per bonus heart'].filter(Boolean).join(' · ');
+   for(const [name] of options){const field=editor.elements.namedItem(name);const value=settings[name];if(value!=null && (!field.dataset.synced||Number(field.dataset.synced)!==value)){field.dataset.synced=value;field.value=value}}
+  }
+  if(isPlaying(p)){
+   const prompt=typeof room.prompt==='string'?room.prompt:room.prompt?.text || room.prompt?.prompt || '';
+   q('#az-prompt').textContent=prompt||'Trolley incoming…';
+   const label=mine?'Your turn':turn?.name?turn.name+' has the trolley':'Waiting for the trolley';
+   if(label!==lastSpeaker){q('.az-turn').textContent=label;lastSpeaker=label}
+   const level=room.urgency??room.fuseLevel,t=q('.az-trolley');
+   t.classList.toggle('is-hot',Number(level)>.68||level==='hot'||level==='urgent');t.classList.toggle('is-warm',Number(level)>.33||level==='warm');
+   const answer=q('#az-answer'),previous=!answer.disabled;
+   answer.disabled=!mine;answer.placeholder=mine?'Type an answer…':'Waiting for your turn…';q('#az-guess button').disabled=dispatching||!mine;
+   if(prompt!==lastPrompt){answer.value='';lastPrompt=prompt}
+   if(mine&&!previous&&!matchMedia('(pointer: coarse)').matches&&dialog.open&&(document.activeElement===dialog||document.activeElement===document.body))answer.focus({preventScroll:true});
+   const event=room.latest;
+   const note=event?.kind==='timeout'?event.name+(event.eliminated?' is out.':' lost a heart.')
+    :event?.kind==='answer'?event.by+' passed with '+event.name+' (+'+event.points+' pts)'+(event.earned?' and gained a heart!':'.'):'';
+   if(q('.az-event').textContent!==note)q('.az-event').textContent=note;
+   const used=Array.isArray(room.used)?room.used:[];
+   const answerKey=JSON.stringify(used);
+   if(q('.az-answers').dataset.key!==answerKey){q('.az-answers').dataset.key=answerKey;const nodes=used.map(item=>{const li=document.createElement('li');li.textContent=typeof item==='string'?item:(item.name||item.answer||'');return li});if(!nodes.length){const li=document.createElement('li');li.textContent='None yet';nodes.push(li)}q('.az-answers').replaceChildren(...nodes)}
+  }
+  if(isFinished(p)){
+   const w=typeof room.winner==='string'?room.winner:room.winner?.name;
+   q('#az-winner-name').textContent=w?w+' wins the ride!':'The ride is over';
+   q('#az-rematch').hidden=!host;
+  }
+  const players=room.players||[], playerKey=JSON.stringify(players);
+  if(q('.az-players').dataset.key!==playerKey){
+   q('.az-players').dataset.key=playerKey;q('.az-players').replaceChildren(...players.map(v=>{
+    const li=document.createElement('li'),name=document.createElement('span'),details=document.createElement('span');
+    name.className='az-name';name.textContent=v.name||'Rider';
+    li.classList.toggle('az-active',Boolean((v.active||v.turn)&&isPlaying(p)));li.classList.toggle('az-out',v.hearts===0&&p!=='lobby');
+    details.className=p==='lobby'?'az-meta':'az-health';
+    details.textContent=p==='lobby'?[v.you?'You':'',v.host?'Host':'',v.ready?'Ready':'Not ready'].filter(Boolean).join(' · '):'♥'.repeat(Math.min(10,Math.max(0,v.hearts??0)))||'Out';
+    if(p!=='lobby')details.setAttribute('aria-label',v.hearts>0?v.hearts+' hearts':'Out');
+    li.append(name,details);
+    if(p!=='lobby'&&Number.isFinite(v.points)){const meta=document.createElement('span');meta.className='az-meta';meta.textContent=[v.you?'You':'',v.host?'Host':''].filter(Boolean).join(' · ');const points=document.createElement('span');points.className='az-points';points.textContent=v.points+' pts';li.append(meta,points);if(v.hearts>0&&Number.isFinite(v.heartProgress)&&Number(settings.pointsPerHeart)>0){const progress=document.createElement('progress');progress.max=settings.pointsPerHeart;progress.value=v.heartProgress;progress.className='az-heart-progress';progress.setAttribute('aria-label',v.name+' bonus heart progress');li.append(progress)}}
+    return li;
+   }));
+  }
+  if(phase!==p&&pageWasOpen){if(p==='lobby')q('#az-lobby-hint').setAttribute('aria-live','polite');if(isFinished(p)){q('#az-winner-name').tabIndex=-1;q('#az-winner-name').focus({preventScroll:true})}}
+  phase=p;pageWasOpen=true;
+ }
+ async function req(action,extra={}) {
+  const url=new URL(api),init={cache:'no-store',credentials:'omit',headers:{},signal:AbortSignal.timeout(8000)};
+  if(session) init.headers.Authorization='Bearer '+session.token;
+  if(action){init.method='POST';init.headers['Content-Type']='application/json';init.body=JSON.stringify({action,code:session?.code,...extra})}
+  else url.searchParams.set('code',session.code);
+  const response=await fetch(url,init);
+  const data=await response.json();
+  return {...data,http:response.status};
+ }
+ function message(err,defaultMessage){
+  const msgs={invalid_answer:'That answer isn’t in this prompt. Try another.',duplicate_answer:'Someone already used that answer. Try another.',not_your_turn:'The trolley has moved on. Wait for your next turn.',room_not_found:'That room couldn’t be found.',room_full:'That room has no open seats.',room_started:'That ride already started.',invalid_code:'Enter a valid invite code.',invalid_name:'Enter a nickname first.',room_expired:'That invite code has expired.'};
+  if(typeof err!=='string')return defaultMessage;
+  return msgs[err] || (/[\s.]/.test(err)&&err.length<180?err:defaultMessage);
+ }
+ async function refresh(){
+  if(!dialog.open||!session||dispatching||polling)return;
+  polling=true;const id=epoch;
+  try{
+   const data=await req(null);
+   if(id!==epoch||dispatching||!session)return;
+   if(data.room){room=data.room;if(failures||q('#az-status').textContent==='Connecting to your party…')status('');failures=0;render()}
+   else if([401,403,404,410].includes(data.http)){
+    q('#az-code').value=session.code;setSession(null);room=null;status('This party is no longer available. You can join another or host a new one.');render();
+   }else if(++failures===2)status('Reconnecting to the party…');
+  }catch{if(id===epoch&&++failures===2)status('Reconnecting to the party…')}
+  finally{polling=false}
+ }
+ async function act(action,extra={}){
+  if(dispatching)return null;
+  dispatching=true;epoch++;render();status('');
+  try{
+   const data=await req(action,extra);
+   if(data.token&&data.room?.code){setSession({token:data.token,code:data.room.code});setAddress(session.code)}
+   if(data.room)room=data.room;
+   if(!data.ok){status(message(data.error,'That didn’t go through. Please try again.'));return null}
+   if(action==='leave'){setSession(null);room=null;setAddress(null);q('#az-code').value=''}
+   return data;
+  }catch{status('Couldn’t reach the party. Try again in a moment.');return null}
+  finally{dispatching=false;render();schedule()}
+ }
+ async function enter(action){
+  const name=q('#az-nickname').value.trim(),code=cleanCode(q('#az-code').value);
+  if(!name){q('#az-nickname').focus();status('Enter a nickname first.');return}
+  if(action==='join'&&code.length!==6){q('#az-code').focus();status('Enter the invite code your friend sent you.');return}
+  put(localStorage,nameKey,name);await act(action,{name,...(action==='join'?{code}:{})});
+ }
+ q('#az-entry-form').addEventListener('submit',e=>{e.preventDefault();enter('join')});
+ q('#az-create').addEventListener('click',()=>enter('create'));
+ q('#az-code').addEventListener('input',e=>{e.target.value=cleanCode(e.target.value)});
+ q('#az-start').addEventListener('click',()=>act('start'));
+ q('#az-ready').addEventListener('click',()=>act('ready',{ready:!room?.players?.find(p=>p.you)?.ready}));
+ q('#az-rematch').addEventListener('click',()=>act('rematch'));
+ q('#az-leave').addEventListener('click',()=>act('leave'));
+ q('#az-settings-form').addEventListener('submit',e=>{e.preventDefault();const settings=Object.fromEntries([...new FormData(e.target)].map(([key,value])=>[key,Number(value)]));act('settings',{settings})});
+ q('#az-guess').addEventListener('submit',async e=>{
+  e.preventDefault();const input=q('#az-answer'),guess=input.value.trim();if(!guess||input.disabled)return;
+  const data=await act('guess',{guess,turnKey:room?.turnKey});
+  if(data)input.value='';
+  else if(!input.disabled){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length)}
+ });
+ async function copy(text){
+  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return}
+  const temp=document.createElement('textarea');temp.value=text;temp.readOnly=true;temp.style.position='absolute';temp.style.opacity='0';dialog.append(temp);temp.select();const ok=document.execCommand('copy');temp.remove();if(!ok)throw Error('copy');
+ }
+ q('#az-copy').addEventListener('click',async()=>{try{await copy(room.code);status('Invite code copied.')}catch{status('Invite code: '+room.code)}});
+ q('#az-share').addEventListener('click',async()=>{
+  const url=roomUrl(room.code).href;
+  try{if(navigator.share){await navigator.share({title:'San Krillion · Aztec Mode',text:'Join my private San Krillion party.',url});return}await copy(url);status('Invite link copied.')}
+  catch(e){if(e.name!=='AbortError')status('Send your friend this invite code: '+room.code)}
+ });
+ q('.az-close').addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('close',()=>{clearTimeout(pollId);pageWasOpen=false;setAddress(null);dialog.style.removeProperty('--az-visible-height')});
+ window.visualViewport?.addEventListener('resize',()=>{if(dialog.open)dialog.style.setProperty('--az-visible-height',window.visualViewport.height+'px')});
+ dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.open){refresh();schedule()}});
+ const main=$('#main');
+ if(main)new MutationObserver(attachLaunch).observe(main,{childList:true});
+ attachLaunch();
+ const invite=cleanCode(new URL(location.href).searchParams.get('aztec'));
+ if(invite.length===6)open();
+})();
