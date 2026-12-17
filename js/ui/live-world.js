@@ -137,7 +137,7 @@ function sceneTime(now){
  // The warm twilight artwork bridges both sunrise and sunset.
  return sun>=-6&&sun<=6?'Sunset':sun>6?'Day':'Night';
 }
-let w=480,h=300,distance=0,until=0,motion=null,day=0,dusk=0,mode='home',mixView=1,at=0,nextTime=0,burst=null,arrivalAt=null,arrivalBell=null,departureAt=null,platformReadyAt=null,idleWash=.05;
+let w=480,h=300,distance=0,until=0,motion=null,day=0,dusk=0,mode='home',mixView=1,at=0,nextTime=0,burst=null,arrivalElapsed=null,arrivalPaintAt=null,arrivalBell=null,departureAt=null,platformReadyAt=null,idleWash=.05;
 const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n)),lerp=(a,b,t)=>a+(b-a)*t;
 const color=(a,b,t)=>'rgb('+a.map((v,i)=>Math.round(lerp(v,b[i],t))).join(',')+')';
 const rnd=(i)=>{let n=Math.imul(i|0,0x85ebca6b)^0x9e3779b9;n=Math.imul(n^(n>>>16),0xc2b2ae35);return ((n^(n>>>13))>>>0)/4294967296};
@@ -383,10 +383,10 @@ function ambient(ts,scene,rail,anchor){
   if(i%7===0&&day<.55)glow(x,y,4,b*.29)
  }
 }
-function coachArrival(ts,x,y){
- if(arrivalAt===null||mode!=='home'||mq.matches)return;
- const t=(ts-arrivalAt-INTRO_DELAY-INTRO_ROLL)/1000;
- if(t>1.04){arrivalAt=null;return}
+function coachArrival(x,y){
+ if(arrivalElapsed===null||mode!=='home'||mq.matches)return;
+ const t=(arrivalElapsed-INTRO_DELAY-INTRO_ROLL)/1000;
+ if(t>1.04){clearArrival();return}
  if(t<0)return;
  const windows=[-55,-41,-27,-9,2,16,30,44];
  for(let i=0;i<windows.length;i++){
@@ -623,14 +623,26 @@ const platformWalks=[
  [-1,1,2,15,3.0],[1,-1,2,17,3.72]
 ];
 const INTRO_DELAY=280,INTRO_ROLL=1230,INTRO_RING_AT=.55;
+let resolveArrival=null,parking=Promise.resolve();
+function finishRoll(){resolveArrival?.();resolveArrival=null}
+function clearArrival(){arrivalElapsed=null;arrivalPaintAt=null;arrivalBell=null;finishRoll()}
+function beginArrival(bell){
+ if(mq.matches||arrivalElapsed!==null&&arrivalElapsed<INTRO_DELAY+INTRO_ROLL)return parking;
+ arrivalElapsed=0;arrivalPaintAt=null;arrivalBell=typeof bell==='function'?bell:null;
+ return parking=new Promise(resolve=>{resolveArrival=resolve});
+}
 function openingCoach(ts,anchor){
- if(arrivalAt===null||mode!=='home'||mq.matches)return {x:anchor,phase:'parked',rolling:false};
- const elapsed=ts-arrivalAt;
+ if(arrivalElapsed===null||mode!=='home'||mq.matches)return {x:anchor,phase:'parked',rolling:false};
+ // Advance from frames actually painted, not elapsed wall time. A blocked
+ // tab or a slow first decode must not teleport the coach down the rail.
+ if(arrivalPaintAt!==null)arrivalElapsed+=Math.min(34,Math.max(0,ts-arrivalPaintAt));
+ arrivalPaintAt=ts;
+ const elapsed=arrivalElapsed;
  if(arrivalBell&&elapsed>=INTRO_DELAY+INTRO_ROLL*INTRO_RING_AT){
   const bell=arrivalBell;arrivalBell=null;
   if(document.visibilityState!=='hidden'&&elapsed<INTRO_DELAY+INTRO_ROLL*(INTRO_RING_AT+.22))bell();
  }
- if(elapsed>INTRO_DELAY+INTRO_ROLL+1070){arrivalAt=null;arrivalBell=null}
+ if(elapsed>=INTRO_DELAY+INTRO_ROLL)finishRoll();
  if(elapsed<INTRO_DELAY)return {x:-78,phase:'waiting',rolling:false};
  const u=clamp((elapsed-INTRO_DELAY)/INTRO_ROLL);
  // Ease in, cover ground visibly, and brake into the same continuous-world anchor.
@@ -734,7 +746,8 @@ function frame(ts){
  const shade=mode==='home'?0:mode==='ride'?.13:.32;idleWash=mq.matches?shade:lerp(idleWash,shade,.10);
  const jolt=burst&&!mq.matches?Math.sin((ts-burst.at)/37)*Math.pow(1-beat,3)*(burst.points?3:1.4):0;
  mixView=mq.matches?(mode==='home'?1:0):lerp(mixView,mode==='home'?1:0,.11);
- if(ts-at<(rolling||burst||arrivalAt!==null||starting||mode==='home'&&!mq.matches?20:60))return;at=ts;
+ const introRolling=arrivalElapsed!==null&&arrivalElapsed<INTRO_DELAY+INTRO_ROLL;
+ if(ts-at<(introRolling?14:rolling||burst||arrivalElapsed!==null||starting||mode==='home'&&!mq.matches?20:60))return;at=ts;
  sky(ts);syncSkyEdge();
  if(phase==='Day')paintDayClouds(mq.matches?0:ts/1000);
  const mobile=compactScene(),phonePortrait=mobile&&innerWidth<=560&&innerHeight>innerWidth,current=currentPlate();
@@ -801,7 +814,7 @@ function frame(ts){
  else if(open<.04)doorSoundLatch=false;
  coach(coachX,coachY,rolling||starting||entering.rolling,open);
  c.globalAlpha=1;
- coachArrival(ts,anchor,rail-2);
+ coachArrival(anchor,rail-2);
  if(entering.phase!=='waiting'){
   c.save();c.translate(Math.round(coachX),Math.round(coachY));
   drawPassengers();c.restore();
@@ -850,5 +863,5 @@ function shareCoach(ctx,x,y,scale){
  const shape=(points,color)=>{ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=color;ctx.fill()};
  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);coach(0,0,false,0,ctx,rect,shape,0);ctx.restore();
 }
-return {to,shareCoach,homeGeometry,homePlate:currentPlate,arrive(bell){if(!mq.matches){arrivalAt=performance.now();arrivalBell=typeof bell==='function'?bell:null}},depart(){if(!mq.matches)departureAt=performance.now()},view(v){const previous=mode;mode=v;if(v==='home'){if(previous!=='home')fillArrivalSeats();burst=null;departureAt=null}else{arrivalAt=null;arrivalBell=null;platformReadyAt=null;resetWalkerDrag()}},isMoving:()=>!!motion,feedback(points,ink,score){burst={points,ink,score,at:performance.now()}}};
+return {to,shareCoach,homeGeometry,homePlate:currentPlate,arrive:beginArrival,depart(){if(!mq.matches)departureAt=performance.now()},view(v){const previous=mode;mode=v;if(v==='home'){if(previous!=='home')fillArrivalSeats();burst=null;departureAt=null}else{clearArrival();platformReadyAt=null;resetWalkerDrag()}},isMoving:()=>!!motion,feedback(points,ink,score){burst={points,ink,score,at:performance.now()}}};
 })();
