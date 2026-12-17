@@ -234,3 +234,5 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
   padding:.16rem .25rem;font-size:.68rem;line-height:1.05
  }
 }
+
+.az-connection{margin:.35rem 0 0;font-size:.78rem;color:#ffd8c0;text-shadow:0 1px 3px #140b14}

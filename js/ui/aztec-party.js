@@ -30,7 +30,8 @@
  const $=(selector,base=document)=>base.querySelector(selector);
  const stored=(storage,k)=>{try{return storage===localStorage?localStorage.getItem(k):sessionStorage.getItem(k)}catch{return null}};
  const put=(storage,k,value)=>{try{value==null?storage.removeItem(k):storage.setItem(k,value)}catch{}};
- let session=null,room=null,dispatching=false,polling=false,pollId=null,epoch=0,failures=0,phase='',lastSpeaker='',lastPrompt='',pageWasOpen=false,headingHome=false;
+ let session=null,room=null,dispatching=false,polling=false,pollId=null,epoch=0,phase='',lastSpeaker='',lastPrompt='',pageWasOpen=false,headingHome=false;
+ let syncing=false,pendingSync=false,draftTurn=null,activePoll=null;
  try{const saved=JSON.parse(stored(sessionStorage,key)||'null');if(saved?.token&&saved?.code)session=saved}catch{}
  const panel=$('#az-controls');
  panel.innerHTML=`<header class="az-head"><a class="az-back" href="./" aria-label="San Krillion home"><img src="./assets/art/mark.svg" alt="" width="37" height="37"></a><p class="az-kicker">FRIENDS ONLY</p><h1 id="az-title" tabindex="-1">Aztec Mode</h1></header>
@@ -56,7 +57,7 @@
  <section class="az-game" hidden aria-label="Party match">
  <div class="az-stage"><p class="az-kicker">CURRENT PROMPT</p><h3 id="az-prompt" tabindex="-1"></h3><p class="az-turn" aria-live="polite"></p></div>
  <div class="az-answer-dock"><div class="az-turn-controls" hidden><form id="az-guess" class="answer-form"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="az-turn-clock">–</span></div><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="az-speech-note"><button class="btn primary" type="submit">GO</button></form><div class="timer" aria-hidden="true"><span id="az-clock-bar"></span></div></div>
- <p id="az-speech-note" class="az-visually-hidden">Your party can see your answer as you type.</p><p class="az-event" role="status"></p><details id="az-used-panel"><summary class="az-answers-title">Already used</summary><ul class="az-answers"></ul></details><div class="az-match-status"></div></div>
+ <p id="az-speech-note" class="az-visually-hidden">Your party can see your answer as you type.</p><p class="az-connection" role="status" hidden></p><p class="az-event" role="status"></p><details id="az-used-panel"><summary class="az-answers-title">Already used</summary><ul class="az-answers"></ul></details><div class="az-match-status"></div></div>
  </section>
  <section class="az-winner" hidden aria-label="Match result"><h3 id="az-winner-name"></h3><button id="az-rematch" class="az-btn az-btn--bright" type="button">Rematch</button></section>
  <ul class="az-players" aria-label="Riders" hidden></ul>
@@ -89,14 +90,29 @@
  }
  function schedule(){
   clearTimeout(pollId);if(!modal.open||!session)return;
+  if(!navigator.onLine)return;
   const boarding=Number(room?.boardingMs)||0;
   const delay=document.hidden?2500:boarding>0?Math.max(120,Math.min(500,boarding+30)):isPlaying(room?.phase)?(room.speechEnabled&&!room.turnIsYou?530:900):1750;
   pollId=setTimeout(async()=>{await refresh();schedule()},delay);
  }
  function isPlaying(p){return ['playing','match','active'].includes(p)}
  function isFinished(p){return ['finished','over','ended'].includes(p)}
+ function canAnswer(){
+  return modal.open&&isPlaying(room?.phase)&&!Number(room?.boardingMs)&&room.turnIsYou&&
+   navigator.onLine&&!syncing&&!dispatching&&Number(room.turnMs)>performance.now()-snapshotAt;
+ }
+ function syncAnswerControls(){
+  const input=q('#az-answer'), button=q('#az-guess button'),paused=!canAnswer();
+  if(input.readOnly!==paused)input.readOnly=paused;
+  if(button.disabled!==paused)button.disabled=paused;
+  const connection=q('.az-connection');
+  const msg=!navigator.onLine?'Connection lost. Waiting to reconnect…':syncing?'Reconnecting to the party…':'';
+  if(connection.textContent!==msg)connection.textContent=msg;
+  connection.hidden=!msg;
+ }
  function tickClock(){
   if(!modal.open||!room)return;
+  syncAnswerControls();
   const elapsed=Math.max(0,performance.now()-snapshotAt);
   if(!countdownMessage.hidden){
    const n=String(Math.max(1,Math.ceil((Number(room.countdownMs)-elapsed)/1000)));
@@ -223,6 +239,10 @@
   q('.az-courtyard').hidden=(!inMatch&&!finished)||(travel&&motion.matches);
   if(travel)q('.az-courtyard').setAttribute('aria-hidden','true');else q('.az-courtyard').removeAttribute('aria-hidden');
   q('.az-game').hidden=!inMatch||boarding;
+  if(!inMatch||boarding){
+   q('.az-turn-controls').hidden=true;q('#az-answer').disabled=true;
+   if(draftTurn!==null){q('#az-answer').value='';draftTurn=null;clearSpeech()}
+  }
   arena.classList.toggle('az-in-match',inMatch||finished);
   const statusHost=inMatch?q('.az-match-status'):q('.az-body');
   if(statusNode.parentNode!==statusHost)statusHost.append(statusNode);
@@ -265,8 +285,11 @@
    q('.az-turn-controls').hidden=!mine;
    answer.disabled=!mine;q('#az-guess button').disabled=dispatching||!mine;
    if(!mine&&hadFocus)q('#az-prompt').focus({preventScroll:true});
-   if(prompt!==lastPrompt){answer.value='';lastPrompt=prompt}
-   if(!mine&&previous)answer.value='';
+   const turnID=room.code+':'+room.match+':'+room.turnKey;
+   if(prompt!==lastPrompt||turnID!==draftTurn||(!mine&&previous)){
+    answer.value='';lastPrompt=prompt;draftTurn=turnID;clearSpeech();
+   }
+   syncAnswerControls();
    if(document.activeElement===panel||document.activeElement===document.body||document.activeElement?.matches('#az-prompt')||document.activeElement?.closest('[hidden]')){
     if(mine&&!previous&&!matchMedia('(any-pointer: coarse)').matches)answer.focus({preventScroll:true});
     else if(began)q('#az-prompt').focus({preventScroll:true});
@@ -368,7 +391,7 @@
   if(speechTimer||speechSending||!queuedSpeech)return;
   speechTimer=setTimeout(async()=>{
    speechTimer=0;const draft=queuedSpeech;queuedSpeech=null;
-   if(!draft||!modal.open||!room?.turnIsYou||room.turnKey!==draft.turnKey||session?.code!==draft.code)return;
+   if(!draft||!canAnswer()||!room?.turnIsYou||room.turnKey!==draft.turnKey||session?.code!==draft.code)return;
    speechSending=true;
    try{await req('draft',draft)}catch{}finally{speechSending=false;scheduleSpeech()}
   },230);
@@ -376,8 +399,8 @@
  function clearSpeech(){
   clearTimeout(speechTimer);speechTimer=0;queuedSpeech=null;localSpeech=null;
  }
- async function req(action,extra={}) {
-  const url=new URL(api),init={cache:'no-store',credentials:'omit',headers:{},signal:AbortSignal.timeout(8000)};
+ async function req(action,extra={},signal=AbortSignal.timeout(8000)) {
+  const url=new URL(api),init={cache:'no-store',credentials:'omit',headers:{},signal};
   if(session) init.headers.Authorization='Bearer '+session.token;
   if(action){init.method='POST';init.headers['Content-Type']='application/json';init.body=JSON.stringify({action,code:session?.code,...extra})}
   else url.searchParams.set('code',session.code);
@@ -390,30 +413,44 @@
   if(typeof err!=='string')return defaultMessage;
   return msgs[err] || (/[\s.]/.test(err)&&err.length<180?err:defaultMessage);
  }
+ function resumeSync(){
+  if(pendingSync&&navigator.onLine&&modal.open&&session&&!polling&&!dispatching){
+   void refresh().then(schedule);
+  }
+ }
+ function requireSync(){
+  if(!modal.open||!session)return;
+  syncing=true;pendingSync=true;
+  if(polling&&!dispatching){epoch++;activePoll?.abort()}
+  clearSpeech();syncAnswerControls();resumeSync();
+ }
  async function refresh(){
-  if(!modal.open||!session||dispatching||polling)return;
+  if(!modal.open||!session||dispatching||polling||!navigator.onLine)return;
+  pendingSync=false;
   polling=true;const id=epoch;
+  const controller=activePoll=new AbortController();
+  const deadline=setTimeout(()=>controller.abort(),8000);
   try{
-   const data=await req(null);
+   const data=await req(null,{},controller.signal);
    if(id!==epoch||dispatching||!session)return;
-   if(data.room){const turnChanged=isPlaying(room?.phase)&&room.turnKey!==data.room.turnKey;room=data.room;if(failures||turnChanged||q('#az-status').textContent==='Connecting to your party…')status('');failures=0;render()}
+   if(data.room){const turnChanged=isPlaying(room?.phase)&&room.turnKey!==data.room.turnKey;room=data.room;if(syncing||turnChanged||q('#az-status').textContent==='Connecting to your party…')status('');syncing=false;render()}
    else if([401,403,404,410].includes(data.http)){
-    q('#az-code').value=session.code;setSession(null);room=null;status('This party is no longer available. You can join another or host a new one.');render();
-   }else if(++failures===2)status('Reconnecting to the party…');
-  }catch{if(id===epoch&&++failures===2)status('Reconnecting to the party…')}
-  finally{polling=false}
+    q('#az-code').value=session.code;setSession(null);room=null;syncing=false;status('This party is no longer available. You can join another or host a new one.');render();
+   }else{syncing=true;clearSpeech();syncAnswerControls()}
+  }catch{if(id===epoch){syncing=true;clearSpeech();syncAnswerControls()}}
+  finally{clearTimeout(deadline);activePoll=null;polling=false;resumeSync()}
  }
  async function act(action,extra={}){
-  if(dispatching||headingHome)return null;
+  if(dispatching||headingHome||(action==='guess'&&!canAnswer()))return null;
   const returnRide=action==='leave'&&(isPlaying(room?.phase)||isFinished(room?.phase));
-  dispatching=true;epoch++;render();status('');
+  dispatching=true;epoch++;activePoll?.abort();render();status('');
   try{
    const data=await req(action,extra);
    if(data.token&&data.room?.code){setSession({token:data.token,code:data.room.code});setAddress(session.code)}
    if(data.room)room=data.room;
    if(!data.ok){status(message(data.error,'That didn’t go through. Please try again.'));return null}
    if(action==='leave'){
-    setSession(null);setAddress(null);q('#az-code').value='';
+    setSession(null);setAddress(null);q('#az-code').value='';q('#az-answer').value='';draftTurn=null;
     if(returnRide){
      headingHome=true;arena.inert=true;clearInterval(clockTicker);
      try{await globalThis.SanAztecArrival?.home()}
@@ -421,8 +458,11 @@
     }else room=null;
    }
    return data;
-  }catch{status('Couldn’t reach the party. Try again in a moment.');return null}
-  finally{dispatching=false;render();schedule()}
+  }catch{
+   if(session){syncing=true;pendingSync=true;clearSpeech()}
+   status('Couldn’t reach the party. Try again in a moment.');return null;
+  }
+  finally{dispatching=false;render();schedule();resumeSync()}
  }
  async function enter(action){
   const name=q('#az-nickname').value.trim(),code=cleanCode(q('#az-code').value);
@@ -439,14 +479,14 @@
  q('#az-settings-form').addEventListener('submit',e=>{e.preventDefault();const settings=Object.fromEntries([...new FormData(e.target)].map(([key,value])=>[key,Number(value)]));act('settings',{settings})});
  function typing(event){
   const input=q('#az-answer');
-  if(event.isComposing||input.disabled||!room?.speechEnabled||!room.turnIsYou)return;
+  if(event.isComposing||input.disabled||!canAnswer()||!room?.speechEnabled||!room.turnIsYou)return;
   queuedSpeech=localSpeech={code:session?.code,turnKey:room.turnKey,speech:input.value.slice(0,160),seq:++speechSeq};
   renderSpeech();scheduleSpeech();
  }
  q('#az-answer').addEventListener('input',typing);
  q('#az-answer').addEventListener('compositionend',typing);
  q('#az-guess').addEventListener('submit',async e=>{
-  e.preventDefault();const input=q('#az-answer'),guess=input.value.trim();if(!guess||input.disabled)return;
+  e.preventDefault();const input=q('#az-answer'),guess=input.value.trim();if(!guess||input.disabled||!canAnswer())return;
   clearSpeech();
   const data=await act('guess',{guess,turnKey:room?.turnKey,seq:++speechSeq});
   if(data)input.value='';
@@ -469,7 +509,7 @@
   modal.showModal();
   clearInterval(clockTicker);clockTicker=setInterval(tickClock,85);
   render();
-  if(session){status('Connecting to your party…');refresh();schedule()}
+  if(session){status('Connecting to your party…');requireSync();schedule()}
   else if(matchMedia('(any-pointer: coarse)').matches)q('#az-title').focus({preventScroll:true});
   else if(invite.length===6)q('#az-code').focus({preventScroll:true});
   else q('#az-nickname').focus({preventScroll:true});
@@ -495,14 +535,16 @@
  modal.addEventListener('pointercancel',()=>{backdropPointer=false});
  modal.addEventListener('click',e=>{const close=backdropPointer&&isBackdrop(e);backdropPointer=false;if(close)goHome(e)});
  modal.addEventListener('close',()=>{
-  backdropPointer=false;clearSpeech();clearHandoff();lastFuseTurn=null;
-  clearTimeout(pollId);clearInterval(clockTicker);clearTimeout(impactTimer);impact=null;epoch++;
+  backdropPointer=false;syncing=false;pendingSync=false;clearSpeech();clearHandoff();lastFuseTurn=null;
+  clearTimeout(pollId);clearInterval(clockTicker);clearTimeout(impactTimer);impact=null;epoch++;activePoll?.abort();
   globalThis.SanAztecWin?.clear();
   globalThis.SanAztecArrival?.update(null);
  });
  modal.addEventListener('cancel',goHome);
  q('.az-back').addEventListener('click',goHome);
- document.addEventListener('visibilitychange',()=>{if(modal.open&&!document.hidden){refresh();schedule()}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)requireSync()});
+ window.addEventListener('offline',requireSync);
+ window.addEventListener('online',requireSync);
  if(session&&invite.length===6&&session.code!==invite){setSession(null)}
  q('#az-nickname').value=stored(localStorage,nameKey)||'';
  if(invite.length===6)q('#az-code').value=invite;
@@ -521,5 +563,5 @@
   mount();
  }
  if(standalone||invite.length===6)showParty();
- window.addEventListener('pageshow',e=>{if(e.persisted&&modal.open){epoch++;refresh();schedule()}});
+ window.addEventListener('pageshow',e=>{if(e.persisted)requireSync()});
 })();
