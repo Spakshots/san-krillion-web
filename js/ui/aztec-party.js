@@ -323,7 +323,12 @@
    cell.classList.toggle('is-winner',Boolean(finished&&room.winner===player.name));
    const img=document.createElement('img');img.src='./assets/aztec/rider.svg';img.alt='';img.width=64;img.height=88;img.className='az-rider';
    const tag=document.createElement('span');tag.className='az-seat-name';tag.textContent=player.name+(player.you?' (you)':'');
-   const hearts=document.createElement('span');hearts.className='az-seat-hearts';hearts.textContent=playing||finished?('♥'.repeat(Math.min(9,Math.max(0,shownHearts)))||'Out'):'JOINED';
+   const hearts=document.createElement('span');hearts.className='az-seat-hearts';
+   const icons=document.createElement('span');icons.className='az-seat-heart-icons';
+   icons.textContent=playing||finished?('♥'.repeat(Math.min(9,Math.max(0,shownHearts)))||'Out'):'JOINED';
+   const compact=document.createElement('span');compact.className='az-seat-heart-count';
+   compact.textContent=shownHearts>0?'♥'+shownHearts:'Out';compact.setAttribute('aria-hidden','true');
+   hearts.append(icons,compact);
    if(playing||finished)hearts.setAttribute('aria-label',out?'Eliminated':shownHearts+' hearts');
    const spark=document.createElement('i');spark.className='az-fuse-spark';spark.setAttribute('aria-hidden','true');
    const meta=document.createElement('span');meta.className='az-seat-meta';meta.append(tag,hearts);

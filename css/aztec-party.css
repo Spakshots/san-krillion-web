@@ -205,3 +205,32 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
 .az-pit.az-fuse-moving .az-fuse-spark{visibility:hidden}
 .az-handoff-spark{position:absolute;left:0;top:0;width:10px;height:10px;z-index:98;display:block;pointer-events:none;background:#ffea9a;box-shadow:0 0 0 2px #df8e4e,0 0 10px 5px #f3a14f9c}
 .az-handoff-spark::after{content:"";position:absolute;width:4px;height:4px;left:3px;top:3px;background:#fff8cf}
+
+/* Dense rooms still use the same floor ring. Compact the labels, then reserve
+   the bottom of short landscape screens for the trivia controls. */
+.az-seat-heart-count{display:none}
+@media (orientation:landscape) and (max-height:480px){
+ .az-in-match[data-seat-count]:has(.az-seat:nth-child(11)) .az-courtyard{min-block-size:100dvh}
+ .az-in-match[data-seat-count]:has(.az-seat:nth-child(11)) .az-pit{
+  width:min(97%,1000px);height:clamp(166px,58dvh,272px);margin:0;transform:translateY(-2dvh)
+ }
+ .az-in-match[data-seat-count]:has(.az-seat:nth-child(11)) .az-seat{
+  width:min(10.5%,76px)
+ }
+ .az-in-match[data-seat-count]:has(.az-seat:nth-child(11)) .az-seat-meta{
+  display:flex;align-items:center;gap:1px;inset-inline:auto;left:50%;translate:-50% 0;
+  width:max-content;max-width:100%;padding:1px 3px;border-radius:2px;background:#241a22eb
+ }
+ .az-in-match[data-seat-count]:has(.az-seat:nth-child(11)) :is(.az-seat-name,.az-seat-hearts){
+  background:none;padding:0;line-height:1.18;font-size:clamp(.57rem,1.4vw,.7rem)
+ }
+ .az-in-match[data-seat-count]:has(.az-seat:nth-child(11)) .az-seat-hearts{flex:none;white-space:nowrap}
+ .az-in-match[data-seat-count]:has(.az-seat:nth-child(11)) .az-seat-heart-icons{display:none}
+ .az-in-match[data-seat-count]:has(.az-seat:nth-child(11)) .az-seat-heart-count{display:inline}
+ .az-in-match[data-seat-count]:has(.az-seat:nth-child(11)) .az-speech{
+  max-width:min(13vw,96px);padding:1px
+ }
+ .az-in-match[data-seat-count]:has(.az-seat:nth-child(11)) .az-speech-word{
+  padding:.16rem .25rem;font-size:.68rem;line-height:1.05
+ }
+}
