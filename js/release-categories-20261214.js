@@ -504,6 +504,10 @@ function choosePractice(ranked=false){
 }
 
 const validRider=value=>/^[A-Za-z0-9][A-Za-z0-9 _-]{1,38}[A-Za-z0-9]$/.test(value);
+window.addEventListener('sk-first-rider-saved',e=>{
+ const name=String(e.detail||'');if(!validRider(name))return;
+ prefs.rider=name;prefs.call=name;save();
+});
 function start(mode,day=today(),pick,facultyPreference){
  if(mode==='replay'){
   if(!pastDailyDates().includes(day))return home();

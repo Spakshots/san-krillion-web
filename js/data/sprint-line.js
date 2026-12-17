@@ -698,7 +698,11 @@ function finalize(q){
 }
 const days={},bank=[],themes=['The Campus Shortcut','From the Stands to the Sand','The Local’s List','Friday Lights','Pacific Day Off','The Sunday Sampler','One Last Lap','Before the Break','Campus Time Capsule','A Holiday Detour','Between Bells','The Winter Walk','Roster Roll Call','Corners of Campus','Around the County','Under the Marquee','Old School State','Last Stop of the Year','New Year, New Route','Follow the Floor Plan','Aztecs After Hours','The Home Team','Across the Mesa','Walk It Off','Beneath the Lights','Back in the Books','One More Shortcut','Local Knowledge','The Last Transfer','End of the Line'];
 const claimed=new Set(),samePool=new Set();
-const fingerprint=q=>q.a.map(canonical).sort().join('§');
+const fingerprints=new WeakMap();
+const fingerprint=q=>{
+ if(!fingerprints.has(q))fingerprints.set(q,q.a.map(canonical).sort().join('§'));
+ return fingerprints.get(q);
+};
 function save(day,list,i){
  if(list.length!==7||list.some(x=>!x))throw Error(day+' incomplete');
  const current=[];

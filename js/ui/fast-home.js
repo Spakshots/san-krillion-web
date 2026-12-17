@@ -70,13 +70,46 @@
  if(!reduced&&!invite.has('code')&&!invite.has('aztec')&&!document.hidden&&!document.querySelector('#az-modal[open]')){
   homeArrival=true;MesaWorld.arrive(()=>{const pref=fromStorage().prefs;if(pref?.sound!==false&&pref?.soundMode!=='off'&&!document.querySelector('dialog[open]'))MesaSfx.play('arrive');});
  }
- const network=navigator.connection;
+ // The first frame is for the homepage; the next starts loading the route.
+ const nameDialog=document.getElementById('first-rider');
+ const validName=n=>/^[A-Za-z0-9][A-Za-z0-9 _-]{1,38}[A-Za-z0-9]$/.test(String(n||''));
+ function offerName(){
+  const snapshot=fromStorage();
+  if(!nameDialog||!main.contains(shell)||document.querySelector('dialog[open]')||
+     invite.has('code')||invite.has('aztec')||
+     validName(snapshot.prefs?.rider)||validName(snapshot.prefs?.call)||
+     snapshot.pending||Object.keys(snapshot.results||{}).length)return;
+  try{
+   if(sessionStorage.getItem('sk-first-rider-offered'))return;
+   sessionStorage.setItem('sk-first-rider-offered','1');
+  }catch{}
+  nameDialog.showModal();
+  const field=document.getElementById('first-call-sign');
+  if(matchMedia('(any-pointer: coarse)').matches)document.getElementById('first-rider-title').focus({preventScroll:true});
+  else field.focus({preventScroll:true});
+ }
+ nameDialog?.querySelector('#first-rider-later').addEventListener('click',()=>nameDialog.close());
+ nameDialog?.querySelector('#first-rider-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  const field=document.getElementById('first-call-sign'),name=field.value.trim();
+  if(!validName(name)){field.reportValidity();return}
+  const snapshot=fromStorage();
+  if(!snapshot.results||typeof snapshot.results!=='object')snapshot.results={};
+  snapshot.prefs={...snapshot.prefs,rider:name,call:name};
+  try{localStorage.setItem('mesa-rare-v2',JSON.stringify(snapshot))}catch{}
+  window.dispatchEvent(new CustomEvent('sk-first-rider-saved',{detail:name}));
+  nameDialog.close();
+ });
+ let warming=false;
  function warm(){
-  if(work)return;
-  if(document.hidden||document.querySelector('#az-modal[open]')){setTimeout(warm,2000);return}
-  void load();
+  if(document.hidden||warming)return;
+  warming=true;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(document.hidden){warming=false;return}
+   offerName();
+   void load();
+  }));
  }
- if(!network?.saveData&&!/2g|3g/.test(network?.effectiveType||'')){
-  setTimeout(()=>{if('requestIdleCallback' in window)requestIdleCallback(warm,{timeout:1800});else warm();},2400);
- }
+ document.addEventListener('visibilitychange',warm);
+ warm();
 })();
