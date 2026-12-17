@@ -1,7 +1,3 @@
-/* Full-screen, continuous route. No timed display rule can delay a turn. */
-.az-arrival{position:fixed;inset:0;z-index:500;isolation:isolate;pointer-events:none;overflow:hidden;background:#212039}
-#az-modal[open] .az-arrival{position:fixed;inset:0}
-.az-arrival-world{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
-.az-arrival-train{position:absolute;z-index:2;display:block;transform:translateX(-50%);filter:drop-shadow(0 6px 4px #29122288)}
-.az-arrival-train svg{display:block;width:100%;height:auto}
+/* The entire ride is drawn onto one opaque, fixed-position canvas. */
+.az-arrival{position:fixed;inset:0;z-index:500;width:100%;height:100%;display:block;pointer-events:none;image-rendering:pixelated}
 @media(prefers-reduced-motion:reduce){.az-arrival{display:none!important}}

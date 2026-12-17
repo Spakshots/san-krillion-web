@@ -22,7 +22,7 @@
  modal.append(boardingMessage);
  const countdownMessage=document.createElement('div');
  countdownMessage.className='az-start-countdown';countdownMessage.hidden=true;countdownMessage.setAttribute('aria-live','polite');
- countdownMessage.innerHTML='<span>Get ready</span><strong>5</strong>';
+ countdownMessage.innerHTML='<span class="az-visually-hidden">Match starts in</span><strong>5</strong>';
  modal.append(countdownMessage);
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  let timedSnapshot=null,snapshotAt=0,clockTicker=0,impact=null,impactTimer=0,seenCue='';
@@ -53,10 +53,10 @@
  </section>
  <section class="az-game" hidden aria-label="Party match">
  <div class="az-stage"><p class="az-kicker">CURRENT PROMPT</p><h3 id="az-prompt" tabindex="-1"></h3><p class="az-turn" aria-live="polite"></p></div>
- <div class="az-answer-dock"><form id="az-guess"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="az-guessform"><span class="az-clock-dial" role="timer" aria-label="Seconds left"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><b id="az-turn-clock">–</b></span><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send"><button class="az-btn az-btn--bright" type="submit">GO</button></div><div class="az-clock-bar" aria-hidden="true"><i></i></div></form>
+ <div class="az-answer-dock"><form id="az-guess" class="answer-form"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="az-turn-clock">–</span></div><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send"><button class="btn primary" type="submit">GO</button></form><div class="timer" aria-hidden="true"><span id="az-clock-bar"></span></div>
  <p class="az-event" role="status"></p><details id="az-used-panel"><summary class="az-answers-title">Already used</summary><ul class="az-answers"></ul></details><div class="az-match-status"></div></div>
  </section>
- <section class="az-winner" hidden aria-label="Match result"><h3 id="az-winner-name"></h3><p class="az-hint">Party results don’t affect the daily leaderboard.</p><button id="az-rematch" class="az-btn az-btn--bright" type="button">Rematch</button></section>
+ <section class="az-winner" hidden aria-label="Match result"><h3 id="az-winner-name"></h3><button id="az-rematch" class="az-btn az-btn--bright" type="button">Rematch</button></section>
  <ul class="az-players" aria-label="Riders" hidden></ul>
  <div class="az-toolbar" id="az-footer" hidden><button id="az-leave" class="az-btn" type="button">Leave party</button></div>
  <p id="az-status" class="az-status" role="status"></p>
@@ -106,13 +106,11 @@
    const c=q('#az-turn-clock');if(c.textContent!==n)c.textContent=n;
    const ratio=Math.min(1,left/Number(room.turnSpanMs));
    q('#az-clock-ring').style.strokeDashoffset=String(100*(1-ratio));
-   q('.az-clock-bar i').style.transform='scaleX('+ratio+')';
-   q('.az-clock-dial').classList.toggle('is-low',left<=5000);
-   q('.az-clock-bar').classList.toggle('is-low',left<=5000);
+   q('#az-clock-bar').style.transform='scaleX('+ratio+')';
   }else{
    q('#az-turn-clock').textContent='–';
    q('#az-clock-ring').style.strokeDashoffset='100';
-   q('.az-clock-bar i').style.transform='scaleX(0)';
+   q('#az-clock-bar').style.transform='scaleX(0)';
   }
  }
  function seatFor(name){return [...arena.querySelectorAll('.az-seat')].find(el=>el.dataset.rider===name)}
@@ -150,7 +148,7 @@
   const travel=boarding&&Number(room?.travelMs??room?.boardingMs)>0;
   modal.classList.toggle('az-boarding',travel);
   modal.classList.toggle('az-counting',boarding&&!travel);
-  boardingMessage.hidden=!travel;
+  boardingMessage.hidden=!travel||!motion.matches;
   countdownMessage.hidden=!(boarding&&!travel);
   q('.az-courtyard').hidden=(!inMatch&&!finished)||(travel&&motion.matches);
   if(travel)q('.az-courtyard').setAttribute('aria-hidden','true');else q('.az-courtyard').removeAttribute('aria-hidden');

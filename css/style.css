@@ -225,29 +225,29 @@ body:not(.home-view):not(.ride-view) #mesa-world{filter:saturate(.70) brightness
 .ride-shade{background:linear-gradient(#12142450,transparent 22%,transparent 72%,#11132163)}
 
 /* The prompt floats separately; the three controls and full-width meter sit low. */
-.ride.answering{--stop-color:#f8f8fb;--control-outline:#f1f4f8;--control-face:#1b202b;--control-muted:#aab5c6}
+:is(.ride.answering,.az-answer-dock){--stop-color:#f8f8fb;--control-outline:#f1f4f8;--control-face:#1b202b;--control-muted:#aab5c6}
 .stage-layout{display:grid;grid-template-rows:auto minmax(14px,.65fr) auto minmax(22px,1.35fr) auto;align-items:start;width:min(calc(100% - 44px),56vw,1160px);padding-bottom:max(4.7svh,env(safe-area-inset-bottom))}
 .stage-layout .round-hud{grid-row:1;align-self:start}
 .stage-layout .prompt-card{grid-row:3;width:min(100%,48vw);justify-self:center;padding:clamp(18px,3svh,43px) clamp(19px,2.4vw,49px);background:var(--control-face);border:2px solid var(--control-outline);border-radius:9px;box-shadow:4px 5px 0 #080b12}
 .ride.answering .prompt-card .tag{background:none;color:var(--control-muted);padding:0;font:600 clamp(12px,1vw,18px)/1.2 var(--readout);letter-spacing:.13em;text-transform:uppercase}
 .ride.answering .prompt-card .question{font:650 clamp(23px,1.65vw,36px)/1.22 var(--readout);max-width:none;color:#f1f4f8;margin:clamp(9px,1.6svh,24px) 0 9px}
 .ride.answering .prompt-card .hint{margin:0;color:var(--control-muted);font:600 clamp(12px,1vw,18px)/1.35 var(--readout);letter-spacing:.095em;text-transform:uppercase}
-.stage-layout .answer-dock{grid-row:5;align-self:end;min-width:0;--dial:clamp(48px,6.65svh,97px);--gap:clamp(8px,.94vw,20px);--field:clamp(46px,6.05svh,89px);--go:clamp(49px,4.7vw,97px)}
-.ride.answering .answer-form{display:grid;grid-template-columns:var(--dial) minmax(0,1fr) var(--go);align-items:center;gap:var(--gap);margin:0}
-.ride.answering .answer-form input{height:var(--field);width:100%;min-width:0;padding:0 clamp(10px,1vw,20px);border:2px solid var(--control-outline);border-radius:10px;background:var(--control-face);color:#f8f8fb;font:600 clamp(16px,1.23vw,25px)/1 var(--readout);box-shadow:0 3px 0 #0b0c13}
-.ride.answering .answer-form input::placeholder{color:var(--control-muted);text-transform:uppercase;letter-spacing:.1em}
-.ride.answering .answer-form input:focus{outline:0;border-color:#fff;box-shadow:0 0 0 1px #fff,0 3px 0 #0b0c13}
-.ride.answering .answer-form input[aria-invalid=true]{border-color:#ff8799;box-shadow:0 0 0 1px #ff8799,0 0 12px #ff66743b}
-.ride.answering .answer-form .btn.primary{height:var(--field);min-height:0;width:100%;padding:0;display:inline-grid;place-items:center;border:2px solid var(--control-outline);border-radius:10px;background:#eef0f4;color:#191e29;box-shadow:inset 0 3px 0 #fff,3px 4px 0 #0b0c13;font:700 clamp(15px,1.25vw,26px)/1 var(--readout);letter-spacing:.13em}
-.ride.answering .answer-form .btn.primary:hover{background:#fff}
-.ride.answering .answer-form .btn.primary:active{transform:none;box-shadow:inset 0 1px 3px #0b0c1344}
-.ride.answering .clock-dial{display:grid;place-items:center;width:var(--dial);height:var(--dial);position:relative;isolation:isolate;background:var(--control-face);border-radius:50%;border:2px solid var(--control-outline);box-shadow:3px 4px 0 #080b12}
-.ride.answering .clock-dial svg{position:absolute;inset:4%;width:92%;height:92%;transform:rotate(-90deg);pointer-events:none}
-.ride.answering .clock-dial circle{fill:none;stroke:#3c4657;stroke-width:4}
-.ride.answering .clock-dial .clock-progress{stroke:#fff;stroke-linecap:round;transition:stroke-dashoffset .15s linear}
-.ride.answering .clock{font:700 clamp(19px,1.55vw,32px)/1 var(--readout);font-variant-numeric:tabular-nums;color:#fff;text-align:center;min-width:0}
-.ride.answering .timer{margin:clamp(6px,.8svh,12px) 0 0;background:#1a1f29;border:2px solid var(--control-outline);border-radius:9px;height:clamp(8px,.99svh,15px);box-shadow:2px 3px 0 #0b0c13}
-.ride.answering .timer span{background:#fff}
+:is(.stage-layout .answer-dock,.az-answer-dock){grid-row:5;align-self:end;min-width:0;--dial:clamp(48px,6.65svh,97px);--gap:clamp(8px,.94vw,20px);--field:clamp(46px,6.05svh,89px);--go:clamp(49px,4.7vw,97px)}
+:is(.ride.answering,.az-answer-dock) .answer-form{display:grid;grid-template-columns:var(--dial) minmax(0,1fr) var(--go);align-items:center;gap:var(--gap);margin:0}
+:is(.ride.answering,.az-answer-dock) .answer-form input{height:var(--field);width:100%;min-width:0;padding:0 clamp(10px,1vw,20px);border:2px solid var(--control-outline);border-radius:10px;background:var(--control-face);color:#f8f8fb;font:600 clamp(16px,1.23vw,25px)/1 var(--readout);box-shadow:0 3px 0 #0b0c13}
+:is(.ride.answering,.az-answer-dock) .answer-form input::placeholder{color:var(--control-muted);text-transform:uppercase;letter-spacing:.1em}
+:is(.ride.answering,.az-answer-dock) .answer-form input:focus{outline:0;border-color:#fff;box-shadow:0 0 0 1px #fff,0 3px 0 #0b0c13}
+:is(.ride.answering,.az-answer-dock) .answer-form input[aria-invalid=true]{border-color:#ff8799;box-shadow:0 0 0 1px #ff8799,0 0 12px #ff66743b}
+:is(.ride.answering,.az-answer-dock) .answer-form .btn.primary{height:var(--field);min-height:0;width:100%;padding:0;display:inline-grid;place-items:center;border:2px solid var(--control-outline);border-radius:10px;background:#eef0f4;color:#191e29;box-shadow:inset 0 3px 0 #fff,3px 4px 0 #0b0c13;font:700 clamp(15px,1.25vw,26px)/1 var(--readout);letter-spacing:.13em}
+:is(.ride.answering,.az-answer-dock) .answer-form .btn.primary:hover{background:#fff}
+:is(.ride.answering,.az-answer-dock) .answer-form .btn.primary:active{transform:none;box-shadow:inset 0 1px 3px #0b0c1344}
+:is(.ride.answering,.az-answer-dock) .clock-dial{display:grid;place-items:center;width:var(--dial);height:var(--dial);position:relative;isolation:isolate;background:var(--control-face);border-radius:50%;border:2px solid var(--control-outline);box-shadow:3px 4px 0 #080b12}
+:is(.ride.answering,.az-answer-dock) .clock-dial svg{position:absolute;inset:4%;width:92%;height:92%;transform:rotate(-90deg);pointer-events:none}
+:is(.ride.answering,.az-answer-dock) .clock-dial circle{fill:none;stroke:#3c4657;stroke-width:4}
+:is(.ride.answering,.az-answer-dock) .clock-dial .clock-progress{stroke:#fff;stroke-linecap:round;transition:stroke-dashoffset .15s linear}
+:is(.ride.answering,.az-answer-dock) .clock{font:700 clamp(19px,1.55vw,32px)/1 var(--readout);font-variant-numeric:tabular-nums;color:#fff;text-align:center;min-width:0}
+:is(.ride.answering,.az-answer-dock) .timer{margin:clamp(6px,.8svh,12px) 0 0;background:#1a1f29;border:2px solid var(--control-outline);border-radius:9px;height:clamp(8px,.99svh,15px);box-shadow:2px 3px 0 #0b0c13}
+:is(.ride.answering,.az-answer-dock) .timer span{background:#fff}
 .ride.answering .feedback,.ride.answering .correction{margin-left:calc(var(--dial) + var(--gap))}
 .ride.answering .suggestion{border-color:#b9bfcd}
 .ride.answering .suggestion[aria-pressed=true]{background:#3a4053;color:white}
@@ -257,7 +257,7 @@ body:not(.home-view):not(.ride-view) #mesa-world{filter:saturate(.70) brightness
 @media(max-width:900px){
  .stage-layout{width:min(calc(100% - 26px),630px);grid-template-rows:auto minmax(14px,.82fr) auto minmax(20px,1.18fr) auto;padding-bottom:max(18px,env(safe-area-inset-bottom))}
  .stage-layout .prompt-card{width:100%;padding:15px 17px}
- .stage-layout .answer-dock{--gap:8px}
+ :is(.stage-layout .answer-dock,.az-answer-dock){--gap:8px}
 }
 @media(max-height:540px){
  .stage-layout{padding-bottom:8px}
@@ -341,7 +341,7 @@ body:not(.home-view):not(.ride-view) #mesa-world{filter:saturate(.70) brightness
 #info .dialog-head form{margin:0;display:flex;align-items:center}
 #info .dialog-close{display:grid;place-items:center;padding:0;flex:none}
 #info .dialog-close svg{display:block;width:17px;height:17px}
-.ride.answering .clock{display:grid;place-items:center;align-self:stretch;justify-self:stretch}
+:is(.ride.answering,.az-answer-dock) .clock{display:grid;place-items:center;align-self:stretch;justify-self:stretch}
 /* One compact type treatment for the entire round indicator. */
 .ride .round-label{font:700 17px/1.15 var(--readout);font-variant-numeric:tabular-nums;letter-spacing:.055em;color:#f3f5fa}
 .ride-results .run-shell:has(.simple-ticket){width:min(calc(100% - 28px),464px);padding-top:clamp(59px,10svh,95px)}
