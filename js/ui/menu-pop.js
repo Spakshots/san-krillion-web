@@ -4,6 +4,8 @@
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const scope='button,summary,input[type=button],input[type=submit],a.btn,a.az-btn,a.az-launch,a.az-back,[role=button]';
  const pressed=new WeakMap(),visuals=new WeakMap();
+ let standaloneCue=0;
+ document.addEventListener('san-aztec-specific-cue',()=>{standaloneCue++});
  function jiggle(control){
   for(const part of [...control.childNodes]){
    if(part.nodeType!==Node.TEXT_NODE||!part.data.trim())continue;
@@ -44,7 +46,10 @@
   if(document.body.classList.contains('az-standalone')&&typeof MesaSfx!=='undefined'){
    let sound=true;
    try{const p=JSON.parse(localStorage.getItem('mesa-rare-v2')||'null')?.prefs;sound=p?.sound!==false&&p?.soundMode!=='off'}catch{}
-   if(sound)MesaSfx.play('menu-click');
+   if(sound){
+    const before=standaloneCue;MesaSfx.arm();
+    setTimeout(()=>{if(before===standaloneCue)MesaSfx.play('menu-click')},0);
+   }
   }
   if(reduce.matches)return;
   const tapped=pressed.get(control);

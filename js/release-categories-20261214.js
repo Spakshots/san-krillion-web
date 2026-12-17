@@ -303,6 +303,7 @@ let db;try{db=JSON.parse(localStorage.getItem(KEY))||empty();if(!db.results||typ
 let state=null, result=null, timer=null, toastTimer=null, suggestions=[], suggestionKey="", chosenSuggestion=0, lastMiss=-1000;
 const prefs=db.prefs||={call:''};if(!prefs.soundMode){prefs.sound=true;prefs.soundMode='on'}
 let uiCueSerial=0;
+document.addEventListener('san-aztec-specific-cue',()=>{uiCueSerial++});
 function chime(kind,points){
  if(prefs.sound){uiCueSerial++;MesaSfx.play(kind,points)}
 }

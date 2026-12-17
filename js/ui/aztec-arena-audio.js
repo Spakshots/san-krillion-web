@@ -153,6 +153,7 @@
   if(!soundEnabled()||document.hidden)return;
   if(typeof MesaSfx!=='undefined'){
    if(!remember(played,'join-brake:'+key))return;
+   document.dispatchEvent(new Event('san-aztec-specific-cue'));
    MesaSfx.play('brake');mark('join-brake');
   }else play('join-brake',key);
  }
