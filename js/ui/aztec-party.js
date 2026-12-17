@@ -20,6 +20,12 @@
  boardingMessage.className='az-boarding-message';boardingMessage.setAttribute('role','status');
  boardingMessage.hidden=true;boardingMessage.textContent='Riders are on their way to the arena.';
  modal.append(boardingMessage);
+ const countdownMessage=document.createElement('div');
+ countdownMessage.className='az-start-countdown';countdownMessage.hidden=true;countdownMessage.setAttribute('aria-live','polite');
+ countdownMessage.innerHTML='<span>Get ready</span><strong>5</strong>';
+ modal.append(countdownMessage);
+ const motion=matchMedia('(prefers-reduced-motion: reduce)');
+ let timedSnapshot=null,snapshotAt=0,clockTicker=0,impact=null,impactTimer=0,seenCue='';
  const $=(selector,base=document)=>base.querySelector(selector);
  const stored=(storage,k)=>{try{return storage===localStorage?localStorage.getItem(k):sessionStorage.getItem(k)}catch{return null}};
  const put=(storage,k,value)=>{try{value==null?storage.removeItem(k):storage.setItem(k,value)}catch{}};
@@ -47,7 +53,7 @@
  </section>
  <section class="az-game" hidden aria-label="Party match">
  <div class="az-stage"><p class="az-kicker">CURRENT PROMPT</p><h3 id="az-prompt" tabindex="-1"></h3><p class="az-turn" aria-live="polite"></p></div>
- <div class="az-answer-dock"><form id="az-guess"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="az-guessform"><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send"><button class="az-btn az-btn--bright" type="submit">GO</button></div></form>
+ <div class="az-answer-dock"><form id="az-guess"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="az-guessform"><span class="az-clock-dial" role="timer" aria-label="Seconds left"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><b id="az-turn-clock">–</b></span><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send"><button class="az-btn az-btn--bright" type="submit">GO</button></div><div class="az-clock-bar" aria-hidden="true"><i></i></div></form>
  <p class="az-event" role="status"></p><details id="az-used-panel"><summary class="az-answers-title">Already used</summary><ul class="az-answers"></ul></details><div class="az-match-status"></div></div>
  </section>
  <section class="az-winner" hidden aria-label="Match result"><h3 id="az-winner-name"></h3><p class="az-hint">Party results don’t affect the daily leaderboard.</p><button id="az-rematch" class="az-btn az-btn--bright" type="button">Rematch</button></section>
@@ -87,27 +93,82 @@
  }
  function isPlaying(p){return ['playing','match','active'].includes(p)}
  function isFinished(p){return ['finished','over','ended'].includes(p)}
+ function tickClock(){
+  if(!modal.open||!room)return;
+  const elapsed=Math.max(0,performance.now()-snapshotAt);
+  if(!countdownMessage.hidden){
+   const n=String(Math.max(1,Math.ceil((Number(room.countdownMs)-elapsed)/1000)));
+   const c=countdownMessage.querySelector('strong');if(c.textContent!==n)c.textContent=n;
+  }
+  if(isPlaying(room.phase)&&Number(room.turnSpanMs)>0){
+   const left=Math.max(0,Number(room.turnMs)-elapsed);
+   const n=String(Math.ceil(left/1000));
+   const c=q('#az-turn-clock');if(c.textContent!==n)c.textContent=n;
+   const ratio=Math.min(1,left/Number(room.turnSpanMs));
+   q('#az-clock-ring').style.strokeDashoffset=String(100*(1-ratio));
+   q('.az-clock-bar i').style.transform='scaleX('+ratio+')';
+   q('.az-clock-dial').classList.toggle('is-low',left<=5000);
+   q('.az-clock-bar').classList.toggle('is-low',left<=5000);
+  }else{
+   q('#az-turn-clock').textContent='–';
+   q('#az-clock-ring').style.strokeDashoffset='100';
+   q('.az-clock-bar i').style.transform='scaleX(0)';
+  }
+ }
+ function seatFor(name){return [...arena.querySelectorAll('.az-seat')].find(el=>el.dataset.rider===name)}
+ function animateTimeout(name){
+  const seat=seatFor(name),pit=q('.az-pit'),guardian=q('.az-guardian');
+  if(!seat||!pit||!guardian)return;
+  const a=guardian.getBoundingClientRect(),b=seat.getBoundingClientRect(),p=pit.getBoundingClientRect();
+  const cx=a.left+a.width*.5,cy=a.top+a.height*.68,x=b.left+b.width*.5,y=b.top+b.height*.62;
+  const dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy);
+  if(!d||!p.width)return;
+  const spear=document.createElement('i');spear.className='az-jab';spear.setAttribute('aria-hidden','true');
+  spear.style.cssText='left:'+(cx-p.left)+'px;top:'+(cy-p.top)+'px;width:'+d+'px;--aim:'+Math.atan2(dy,dx)+'rad';
+  pit.append(spear);setTimeout(()=>spear.remove(),510);
+  if(guardian.animate)guardian.animate([{translate:'0 0'},{translate:dx*.12+'px '+dy*.12+'px',offset:.5},{translate:'0 0'}],{duration:500,easing:'ease'});
+ }
+ function prepareImpact(){
+  const ev=room?.latest;
+  if(ev?.kind!=='timeout')return false;
+  const key=room.code+':'+room.match+':'+(ev.eventKey??room.turnKey);
+  if(seenCue===key)return false;
+  seenCue=key;
+  if(!isPlaying(phase)||motion.matches||!modal.open)return false;
+  clearTimeout(impactTimer);impact={name:ev.name};
+  impactTimer=setTimeout(()=>{impact=null;if(modal.open)render()},250);
+  return true;
+ }
  function render(){
+  if(timedSnapshot!==room){timedSnapshot=room;snapshotAt=performance.now()}
+  const newImpact=prepareImpact();
   q('.az-entry').hidden=Boolean(room||session);
   q('.az-lobby').hidden=!room||room.phase!=='lobby';
   const inMatch=!!room&&isPlaying(room.phase),finished=!!room&&isFinished(room.phase);
   const boarding=inMatch&&Number(room?.boardingMs)>0;
   modal.classList.toggle('az-ride-open',inMatch||finished);
-  modal.classList.toggle('az-boarding',boarding);
-  boardingMessage.hidden=!boarding;
-  q('.az-courtyard').hidden=(!inMatch&&!finished)||(boarding&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-  if(boarding)q('.az-courtyard').setAttribute('aria-hidden','true');else q('.az-courtyard').removeAttribute('aria-hidden');
+  const travel=boarding&&Number(room?.travelMs??room?.boardingMs)>0;
+  modal.classList.toggle('az-boarding',travel);
+  modal.classList.toggle('az-counting',boarding&&!travel);
+  boardingMessage.hidden=!travel;
+  countdownMessage.hidden=!(boarding&&!travel);
+  q('.az-courtyard').hidden=(!inMatch&&!finished)||(travel&&motion.matches);
+  if(travel)q('.az-courtyard').setAttribute('aria-hidden','true');else q('.az-courtyard').removeAttribute('aria-hidden');
   q('.az-game').hidden=!inMatch||boarding;
   arena.classList.toggle('az-in-match',inMatch||finished);
   const statusHost=inMatch?q('.az-match-status'):q('.az-body');
   if(statusNode.parentNode!==statusHost)statusHost.append(statusNode);
   if(!inMatch)q('#az-used-panel').open=false;
-  q('.az-winner').hidden=!room||!isFinished(room.phase);
+  q('.az-winner').hidden=!finished||Boolean(impact);
   q('.az-players').hidden=!room||inMatch||finished;
   q('#az-footer').hidden=!session;
   controls.forEach(s=>{q(s).disabled=dispatching});
   renderArena();
+  if(newImpact)animateTimeout(impact.name);
+  if(finished&&!impact&&room.winner)globalThis.SanAztecWin?.play(arena,seatFor(room.winner),room.code+':'+room.match);
+  else if(!finished)globalThis.SanAztecWin?.clear();
   globalThis.SanAztecArrival?.update(room);
+  tickClock();
   if(!room)return;
   const p=room.phase, me=room.players?.find(u=>u.you);
   const host=room.isHost??me?.host;
@@ -172,7 +233,7 @@
   const players=room?.players||[];
   const playing=isPlaying(room?.phase),finished=isFinished(room?.phase);
   const level=playing?(room.urgency??'calm'):'calm';
-  const signature=JSON.stringify([playing,finished,players.map(p=>[p.name,p.you,p.hearts,p.active,p.heartProgress]),room?.winner]);
+  const signature=JSON.stringify([playing,finished,impact?.name,players.map(p=>[p.name,p.you,p.hearts,p.active,p.heartProgress]),room?.winner]);
   if(previousUrgency!==level){arena.dataset.fuse=level;previousUrgency=level}
   if(previousSeats===signature)return;
   previousSeats=signature;arena.dataset.seatCount=players.length;
@@ -183,14 +244,16 @@
    const depth=.76+.24*(y-48)/38;
    const cell=document.createElement('li');
    cell.className='az-seat';cell.style.setProperty('--az-x',x+'%');cell.style.setProperty('--az-y',y+'%');cell.style.setProperty('--az-depth',depth.toFixed(2));cell.style.zIndex=String(Math.round(y));
-   const out=(playing||finished)&&player.hearts===0;
+   cell.dataset.rider=player.name;
+   const shownHearts=Number(player.hearts)+(impact?.name===player.name?1:0);
+   const out=(playing||finished)&&shownHearts===0;
    cell.classList.toggle('is-active',Boolean(playing&&player.active));
    cell.classList.toggle('is-you',Boolean(player.you));cell.classList.toggle('is-out',out);
    cell.classList.toggle('is-winner',Boolean(finished&&room.winner===player.name));
    const img=document.createElement('img');img.src='./assets/aztec/rider.svg';img.alt='';img.width=64;img.height=88;img.className='az-rider';
    const tag=document.createElement('span');tag.className='az-seat-name';tag.textContent=player.name+(player.you?' (you)':'');
-   const hearts=document.createElement('span');hearts.className='az-seat-hearts';hearts.textContent=playing||finished?('♥'.repeat(Math.min(9,Math.max(0,player.hearts??0)))||'Out'):'JOINED';
-   if(playing||finished)hearts.setAttribute('aria-label',out?'Eliminated':player.hearts+' hearts');
+   const hearts=document.createElement('span');hearts.className='az-seat-hearts';hearts.textContent=playing||finished?('♥'.repeat(Math.min(9,Math.max(0,shownHearts)))||'Out'):'JOINED';
+   if(playing||finished)hearts.setAttribute('aria-label',out?'Eliminated':shownHearts+' hearts');
    const spark=document.createElement('i');spark.className='az-fuse-spark';spark.setAttribute('aria-hidden','true');
    const meta=document.createElement('span');meta.className='az-seat-meta';meta.append(tag,hearts);
    cell.append(spark,img,meta);
@@ -272,6 +335,7 @@
   const sun=globalThis.Mesa?.sunAngle(new Date());
   modal.dataset.light=Number.isFinite(sun)?(sun>=-6&&sun<=6?'sunset':sun>6?'day':'night'):'night';
   modal.showModal();
+  clearInterval(clockTicker);clockTicker=setInterval(tickClock,85);
   render();
   if(session){status('Connecting to your party…');refresh();schedule()}
   else if(invite.length===6)q('#az-code').focus({preventScroll:true});
@@ -284,7 +348,8 @@
   setAddress(null);
  }
  modal.addEventListener('close',()=>{
-  clearTimeout(pollId);epoch++;
+  clearTimeout(pollId);clearInterval(clockTicker);clearTimeout(impactTimer);impact=null;epoch++;
+  globalThis.SanAztecWin?.clear();
   globalThis.SanAztecArrival?.update(null);
  });
  modal.addEventListener('cancel',e=>{

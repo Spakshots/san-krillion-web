@@ -1,0 +1,15 @@
+/* The floor cue belongs to the player's own platform, not a viewport overlay. */
+.az-seat.is-winner::after{content:"";position:absolute;z-index:-1;left:50%;bottom:-4px;width:88%;height:16%;min-height:7px;border-radius:50%;transform:translateX(-50%);pointer-events:none;background:radial-gradient(ellipse,#f9d78675 0 26%,#eeb25f48 49%,transparent 75%);box-shadow:0 2px 12px #d58d4d4f}
+.az-seat.is-winner .az-seat-name{box-shadow:0 1px 0 #f8d479ab;color:#fff4bd}
+.az-win-fx{position:absolute;left:var(--az-win-x);top:var(--az-win-y);width:0;height:0;z-index:5;pointer-events:none;user-select:none;transform:scale(var(--az-win-scale,1))}
+.az-win-fx *{position:absolute;display:block;pointer-events:none}
+.az-win-column{width:126px;height:150px;bottom:0;left:-63px;transform-origin:center bottom;background:linear-gradient(to top,#fbe196a6 0%,#d4844a42 42%,transparent 90%);clip-path:polygon(38% 0,62% 0,100% 93%,85% 100%,15% 100%,0 93%);opacity:0;animation:az-win-light 1.48s ease-out both}
+.az-win-ring{border:2px solid #ffdd95;border-radius:50%;width:120px;height:37px;top:-18.5px;left:-60px;box-shadow:0 0 9px #efa4666e,inset 0 0 7px #ffdc854a;opacity:0;animation:az-win-ring 1.06s cubic-bezier(.16,.8,.35,1) both}
+.az-win-ring--echo{border-color:#80d9a5;animation-delay:160ms}
+.az-win-crown{width:25px;height:15px;left:-12px;bottom:106px;background:#ffe198;clip-path:polygon(0 20%,20% 20%,20% 38%,36% 38%,36% 16%,46% 16%,46% 0,58% 0,58% 16%,68% 16%,68% 38%,84% 38%,84% 20%,100% 20%,92% 80%,92% 100%,8% 100%,8% 80%);filter:drop-shadow(0 2px 1px #451f32);opacity:0;animation:az-win-crown 1.45s steps(14,end) 115ms both}
+.az-win-flake{top:-5px;left:0;width:var(--size);height:var(--size);background:var(--tone);box-shadow:0 0 5px color-mix(in srgb,var(--tone),transparent 44%);opacity:0;animation:az-win-flake 1.14s cubic-bezier(.13,.66,.46,1) var(--wait) both}
+@keyframes az-win-light{0%{opacity:0;transform:scale(.2,.05)}12%{opacity:.64;transform:scale(.91,.78)}34%{opacity:.57;transform:scale(1,1)}100%{opacity:0;transform:scale(1.15,.96)}}
+@keyframes az-win-ring{0%{opacity:.13;transform:scale(.2)}25%{opacity:.72}100%{opacity:0;transform:scale(1.42)}}
+@keyframes az-win-crown{0%{opacity:0;transform:translateY(12px) scale(.45)}18%{opacity:.94;transform:translateY(0) scale(1)}64%{opacity:.85;transform:translateY(-3px) scale(.95)}100%{opacity:0;transform:translateY(-13px) scale(.8)}}
+@keyframes az-win-flake{0%{opacity:0;transform:translate(0,0) scale(.45)}12%{opacity:1}47%{opacity:1;transform:translate(var(--dx),var(--dy)) rotate(var(--twist)) scale(1)}100%{opacity:0;transform:translate(var(--side),var(--drop)) rotate(var(--twist)) scale(.64)}}
+@media(prefers-reduced-motion:reduce){.az-win-fx{display:none!important}}

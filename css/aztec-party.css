@@ -170,3 +170,22 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
 .az-in-match .az-winner p{margin:0}
 .az-modal.az-boarding .az-boarding-message{z-index:1}
 .az-modal.az-boarding .az-courtyard[aria-hidden=true]{pointer-events:none}
+
+/* Prep is distinct from the fuse: this number is just the arrival countdown. */
+.az-start-countdown{position:absolute;z-index:12;top:40%;left:50%;transform:translateX(-50%);display:grid;justify-items:center;padding:.65rem 2.15rem;border:1px solid #e6bc75;border-radius:9px;background:#2e2028ee;color:#ffda8c;font-family:"Mesa Pixel",monospace;box-shadow:0 0 40px #29140ac0;text-transform:uppercase}
+.az-start-countdown strong{font:800 clamp(3.6rem,11vw,6rem)/.96 "Mesa Pixel",monospace}
+.az-modal.az-counting #az-controls{visibility:hidden}
+.az-guessform{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.az-clock-dial{display:grid;place-items:center;isolation:isolate;position:relative;width:44px;height:44px;border-radius:50%;background:#231b29;color:#fff0df;font:700 1.1rem "Mesa Pixel",monospace}
+.az-clock-dial svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;transform:rotate(-90deg)}
+.az-clock-dial circle{stroke:#805563;stroke-width:3;fill:none}
+.az-clock-dial #az-clock-ring{stroke:#f5ce98;stroke-width:3.5;stroke-linecap:round}
+.az-clock-dial.is-low #az-clock-ring{stroke:#ff867f}
+.az-clock-bar{height:3px;background:#4a3241;border-radius:3px;overflow:hidden;margin:.34rem 0 0}
+.az-clock-bar i{display:block;width:100%;height:100%;background:#f1be85;transform:scaleX(0);transform-origin:left}
+.az-clock-bar.is-low i{background:#ff867f}
+.az-jab{position:absolute;z-index:110;pointer-events:none;display:block;height:5px;transform-origin:left center;background:#e5b271;box-shadow:0 0 6px #e5b2718a;animation:az-jab .5s ease-out both}
+.az-jab::after{content:"";position:absolute;inset:-5px -3px -5px auto;width:14px;background:#8fd1aa;clip-path:polygon(0 25%,40% 25%,40% 0,100% 50%,40% 100%,40% 75%,0 75%)}
+@keyframes az-jab{0%{transform:rotate(var(--aim)) scaleX(.12);opacity:0}12%{opacity:1}49%{transform:rotate(var(--aim)) scaleX(1);opacity:1}100%{transform:rotate(var(--aim)) scaleX(.35);opacity:0}}
+@media(max-width:420px){.az-clock-dial{width:38px;height:38px}.az-guessform .az-btn{min-width:49px}}
+@media(prefers-reduced-motion:reduce){.az-jab{display:none}}

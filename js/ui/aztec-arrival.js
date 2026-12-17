@@ -1,10 +1,10 @@
 /* Synchronized arrival animation. The server owns boarding and the first fuse. */
 (() => {
  'use strict';
- const cutoff=4200;
+ const cutoff=3000;
  const media=matchMedia('(prefers-reduced-motion: reduce)');
  let layer=null,active=null,raf=0;
- const art={Day:{plate:'world-day-clean.webp',join:'route-join-day.webp',route:'route-day.svg',sky:['#128ee0','#6fcfe2'],land:'#7e665e',grit:['#947a6f','#594e4b','#aa8a76','#68554f']},Sunset:{plate:'world-night-clean.webp',join:'route-join-sunset.webp',route:'route-sunset.svg',sky:['#693a7a','#f59a91'],land:'#65434b',grit:['#885c61','#4e3742','#ad7768','#76505a']},Night:{plate:'world-night-composed.webp',route:'route-night.svg',sky:['#0a1229','#24346a'],land:'#41293a',grit:['#614358','#301f31','#855b62','#4d3448']}};
+ const art={Day:{plate:'world-day-clean.webp',join:'route-join-day.webp',sky:['#128ee0','#6fcfe2'],land:'#7e665e',grit:['#947a6f','#594e4b','#aa8a76','#68554f']},Sunset:{plate:'world-night-clean.webp',join:'route-join-sunset.webp',sky:['#693a7a','#f59a91'],land:'#65434b',grit:['#885c61','#4e3742','#ad7768','#76505a']},Night:{plate:'world-night-composed.webp',sky:['#0a1229','#24346a'],land:'#41293a',grit:['#614358','#301f31','#855b62','#4d3448']}};
  const cache=new Map();
  const train=`<svg viewBox="-70 -57 142 65" role="presentation" shape-rendering="crispEdges">
  <path fill="#231427" d="M-66-6H65v6H-66zm19 5h18v3h-18zm76 0h18v3H29z"/>
@@ -36,7 +36,7 @@
  function ready(img){return img?.complete&&img.naturalWidth>0}
  function preload(phase){
   const p=art[phase];
-  return {p,plate:pic('./assets/art/'+p.plate),join:p.join?pic('./assets/art/'+p.join):null,jungle:pic('./assets/aztec/jungle.svg'),front:pic('./assets/aztec/jungle-foreground.svg')};
+  return {p,plate:pic('./assets/art/'+p.plate),join:p.join?pic('./assets/art/'+p.join):null,jungle:pic('./assets/aztec/jungle.svg')};
  }
  if(!media.matches)preload(phaseAt());
  function clear(reset=true){
@@ -77,18 +77,17 @@
   }
   c.globalAlpha=1;floorTiles.set(phase,tile);return tile;
  }
- function paintFloor(ctx,phase,palette,cam,rail,w,h,green){
+ function paintFloor(ctx,phase,palette,cam,rail,w,h){
   const tile=floorTile(phase,palette),y=Math.round(rail+10),off=Math.round(cam*.92)%tile.width;
   ctx.fillStyle=palette.land;ctx.fillRect(0,y,w,h-y);
   for(let x=-off;x<w;x+=tile.width)for(let row=y;row<h;row+=tile.height){ctx.drawImage(tile,x,row)}
   const shade=ctx.createLinearGradient(0,y,0,h);
   shade.addColorStop(0,'rgba(32,28,40,.16)');shade.addColorStop(.2,'rgba(32,28,40,0)');shade.addColorStop(1,'rgba(29,19,28,.18)');
   ctx.fillStyle=shade;ctx.fillRect(0,y,w,h-y);
-  if(green){ctx.fillStyle='rgba(22,42,35,'+(green*.24)+')';ctx.fillRect(0,y,w,h-y)}
  }
  function run(canvas,train,scenes,phase,started,initialElapsed){
   const ctx=canvas.getContext('2d',{alpha:false});
-  const jungleLayer=document.createElement('canvas'),jc=jungleLayer.getContext('2d');
+
   function frame(now){
    if(!layer)return;
    const elapsed=initialElapsed+now-started,p=clamp(elapsed/cutoff);
@@ -116,63 +115,29 @@
    const sky=ctx.createLinearGradient(0,0,0,h*.58);
    sky.addColorStop(0,scenes.p.sky[0]);sky.addColorStop(1,scenes.p.sky[1]);ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
    if(ready(scenes.plate)){ctx.drawImage(scenes.plate,-cam,top,cityW,destH);if(ready(scenes.join))ctx.drawImage(scenes.join,1216*scale-cam,top,464*scale,destH)}
-   const undergrowth=smooth((p-.095)/.30);
-   if(undergrowth>0){
-    const green=ctx.createLinearGradient(0,0,0,rail+12);
-    green.addColorStop(0,'rgba(12,46,39,'+(.32*undergrowth)+')');
-    green.addColorStop(.47,'rgba(25,60,35,'+(.20*undergrowth)+')');
-    green.addColorStop(1,'rgba(12,33,30,'+(.57*undergrowth)+')');
-    ctx.fillStyle=green;ctx.fillRect(0,0,w,h);
-   }
-   // The jungle moves in from the far side of the track as a soft edge.
-   // The city behind it never changes plates; the middle of the clearing
-   // remains visible during the overlap rather than changing all at once.
-   const trees=smooth((p-.13)/.39);
-   if(trees>0&&ready(scenes.jungle)){
-    if(jungleLayer.width!==w||jungleLayer.height!==h){jungleLayer.width=w;jungleLayer.height=h}
-    jc.clearRect(0,0,w,h);jc.imageSmoothingEnabled=false;
-    cover(jc,scenes.jungle,-w*.1*trees,0,w*(1.1+.05*trees),h);
-    jc.globalCompositeOperation='destination-in';
-    const fringe=jc.createLinearGradient(0,0,w,0);
-    const lip=clamp(.94-trees*1.12),inner=clamp(lip+.36);
-    fringe.addColorStop(0,'rgba(0,0,0,'+(.75*smooth((trees-.67)/.33))+')');
-    fringe.addColorStop(lip,'rgba(0,0,0,'+(.12*trees)+')');
-    fringe.addColorStop(inner,'rgba(0,0,0,'+(.72*trees)+')');
-    fringe.addColorStop(1,'rgba(0,0,0,'+(.96*trees)+')');
-    jc.fillStyle=fringe;jc.fillRect(0,0,w,h);jc.globalCompositeOperation='source-over';
-    ctx.drawImage(jungleLayer,0,0);
+   // One short blend swaps just the world art. Rail, ground and trolley
+   // remain continuous. No front leaves, color wash, gates, or screen masks.
+   const jungleMix=smooth((elapsed-250)/660);
+   if(jungleMix>0&&ready(scenes.jungle)){
+    ctx.save();ctx.globalAlpha=jungleMix;
+    cover(ctx,scenes.jungle,-w*.12*k,0,w*1.15,h);ctx.restore();
    }
    // Streetcar rails stay level through all images while the ties move under the coach.
-   paintFloor(ctx,phase,scenes.p,cam,rail,w,h,undergrowth);
+   paintFloor(ctx,phase,scenes.p,cam,rail,w,h);
    ctx.fillStyle=phase==='Day'?'#a98876':'#806267';ctx.fillRect(0,rail,w,12);
    for(let x=-(cam%13);x<w;x+=13){ctx.fillStyle='#563648';ctx.fillRect(x,rail+1,6,10);ctx.fillStyle='#c39073';ctx.fillRect(x,rail+3,5,1)}
    ctx.fillStyle=phase==='Day'?'#ecb78c':'#dcb3a0';ctx.fillRect(0,rail+2,w,2);
    ctx.fillStyle='#644a62';ctx.fillRect(0,rail+8,w,2);
-   if(ready(scenes.front)&&undergrowth>0){
-    // Two independently moving leafy layers: silhouettes grow at the screen
-    // edges first, while palms and buildings remain visible through the clearing.
-    const t=smooth((p-.09)/.29);
-    ctx.save();
-    ctx.globalAlpha=.47*undergrowth;
-    ctx.drawImage(scenes.front,-Math.round(w*(.22+.23*t)),Math.round(h*(.15-.10*t)),Math.round(w*1.50),Math.round(h*1.02));
-    ctx.globalAlpha=smooth((p-.13)/.30);
-    ctx.drawImage(scenes.front,-Math.round(w*.18*t),-Math.round(h*.09*t),Math.round(w*(1.09+.12*t)),Math.round(h*(.91+.19*t)));
-    ctx.restore();
-   }
    const coachX=p<.22?lerp(.5,.60,smooth(p/.22)):p<.62?lerp(.60,.69,(p-.22)/.4):lerp(.69,1.49,smooth((p-.62)/.30));
    train.style.left=(coachX*100)+'%';
    train.style.bottom=(ch-rail*ch/h-5*ch/h)+'px';
    train.style.width=140*cw/w+'px';
-   // A soft foreground edge uncovers the destination, not a hard cut.
-   const wipe=smooth((p-.79)/.21);
-   const edge=w*(1.15*wipe-.15);
-   if(wipe>0)layer.style.maskImage='linear-gradient(90deg,transparent '+Math.round(edge/w*100)+'%,#000 '+Math.round((edge/w+.15)*100)+'%)';
    raf=requestAnimationFrame(frame);
   }
   frame(started);
  }
  function update(room){
-  const remaining=Number(room?.boardingMs)||0;
+  const remaining=Number(room?.travelMs??room?.boardingMs)||0;
   if(media.matches||remaining<=0||room?.phase!=='playing'){if(active)clear();return}
   const signature=String(room.code||'')+':'+String(room.match??'');
   if(signature===active)return;
