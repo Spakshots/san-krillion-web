@@ -578,7 +578,7 @@ function forQuestion(r,id){
  const club=r.day==='2026-12-16'&&id==='sprint-club-association'?WEEK_BANK.find(v=>v.id==='week-student-clubs'):null;
  const enriched=SanVerifiedCampus.enrich(base,r,club);
  const scoped=r.mode==='practice'?enriched:SAN_JANUARY_ACCESSIBLE.enrich(SAN_DECEMBER_ACCESSIBLE.word(enriched,r.day),r.day);
- const q=SanOrgWave2.apply(SanFacultyWave2.apply(SanCurrentVenues.apply(addCampusGathering(SanAnswerExpansion.apply(scoped,r),r),r),r),r);
+ const q=SanCampusDirectory.apply(SanOrgWave2.apply(SanFacultyWave2.apply(SanCurrentVenues.apply(addCampusGathering(SanAnswerExpansion.apply(scoped,r),r),r),r),r),r);
  if(!q||r.mode==='practice'||r.day!=='2026-12-14'||id!=='campus2')return q;
  return {...q,a:[...q.a,...DEC14_PAVILION_ANSWERS]};
 }

@@ -24,7 +24,7 @@ const SAN_DECEMBER_ACCESSIBLE=(()=>{
  'sprint-week-city-parks':'Name a City of San Diego park.',
  'sprint-city-communities':'Name a community on San Diego’s community planning map.',
  'spring-countymap-museum':'Name a museum in San Diego County.',
- 'spring-countymap-shop':'Name a shopping center or plaza in San Diego County.',
+ 'spring-countymap-shop':'Name a mall, shopping plaza, or major retail chain in San Diego County.',
  'spring-countymap-beach':'Name a beach in San Diego County.',
  'spring-wbb-letterwinners':'Name an SDSU women’s basketball player through the 2024–25 season.',
  'spring-mens-hoops-history-letters':'Name an SDSU men’s basketball player through the 2025–26 season.',
@@ -45,9 +45,10 @@ const SAN_DECEMBER_ACCESSIBLE=(()=>{
   {names:['Westfield Plaza Bonita','Plaza Bonita','Plaza Bonita Mall'],points:10,source:'https://www.nationalcityca.gov/community/visitors/westfield-plaza-bonita-mall'},
   {names:['North County Mall','Mershops North County','North County Fair'],points:30,source:'https://www.northcountymall.com/location'}
  ];
+ const retail=[{"names":["Target","Target College Grove","College Grove Target","Target San Diego College Grove"],"points":10,"source":"https://www.target.com/store-locator/find-stores/san%20diego%2Cca"},{"names":["Walmart","Wal-Mart","Walmart Supercenter","College Grove Walmart","Walmart College Avenue"],"points":10,"source":"https://www.walmart.com/store-directory/ca/san%20diego"},{"names":["Costco","Costco Wholesale","Costco Mission Valley"],"points":10,"source":"https://www.costco.com/w/-/ca/mission-valley/488"},{"names":["Best Buy","BestBuy"],"points":10,"source":"https://stores.bestbuy.com/ca/san-diego.html"},{"names":["IKEA","IKEA San Diego"],"points":10,"source":"https://www.ikea.com/us/en/stores/san-diego/"},{"names":["The Home Depot","Home Depot","Home Depot Mission Valley"],"points":10,"source":"https://corporate.homedepot.com/news/company/now-open-new-home-depot-mission-valley-ca"},{"names":["Ralphs","Ralph's","Ralphs Grocery"],"points":10,"source":"https://www.ralphs.com/stores/grocery/ca/san-diego"},{"names":["Vons","Von's"],"points":10,"source":"https://local.vons.com/ca/san-diego.html"},{"names":["Sprouts Farmers Market","Sprouts"],"points":10,"source":"https://www.sprouts.com/store/ca/san-diego/university-city/"}];
  function shoppingAnswers(q){
   const a=q.a.slice(),used=new Set(a.flatMap(row=>row.names.map(Mesa.norm)));
-  for(const row of shopping){
+  for(const row of [...shopping,...retail]){
    const i=a.findIndex(r=>Mesa.norm(r.names[0])===Mesa.norm(row.names[0]));
    const additions=row.names.filter(n=>!used.has(Mesa.norm(n)));
    if(!additions.length)continue;
