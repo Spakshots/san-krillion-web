@@ -57,7 +57,10 @@
   headingCopy.append(heading,text('p','az-victory-byline',player?player+' · Last rider standing':'Last rider standing'));
   const emblem=text('div','az-victory-emblem');
   emblem.append(mark());
-  head.append(emblem,headingCopy);
+  const mascot=text('img','az-victory-mascot');
+  mascot.src='./assets/aztec/guardian.svg?v=3';
+  mascot.alt='';mascot.width=160;mascot.height=224;mascot.decoding='async';
+  head.append(emblem,headingCopy,mascot);
   card.append(head);
   const counters=[];
   if(available.length){

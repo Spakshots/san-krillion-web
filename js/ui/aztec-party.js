@@ -60,7 +60,7 @@
  </section>
  <section class="az-game" hidden aria-label="Party match">
  <div class="az-stage"><p class="az-kicker">CURRENT PROMPT</p><h3 id="az-prompt" tabindex="-1"></h3><p class="az-turn" aria-live="polite"></p></div>
- <div class="az-answer-dock"><div class="az-turn-slot"><div class="az-turn-controls" hidden><form id="az-guess" class="answer-form"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="az-turn-clock">–</span></div><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="az-speech-note az-correction-status"><button class="btn primary" type="submit">GO</button></form><div class="timer" aria-hidden="true"><span id="az-clock-bar"></span></div></div><button class="az-correction" type="button" hidden><span class="az-correction-text"></span><kbd aria-hidden="true">↵</kbd></button><span id="az-correction-status" class="az-visually-hidden" role="status"></span><p class="az-waiting" role="status" hidden><span class="az-waiting-mark" aria-hidden="true"></span><span class="az-waiting-copy"></span></p></div>
+ <div class="az-answer-dock"><div class="az-turn-slot"><div class="az-turn-controls" hidden><form id="az-guess" class="answer-form"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="az-turn-clock">–</span></div><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="az-speech-note az-correction-status"><button class="btn primary" type="submit">GO</button></form><div class="timer" aria-hidden="true"><span id="az-clock-bar"></span></div></div><p class="az-waiting" role="status" hidden><span class="az-waiting-mark" aria-hidden="true"></span><span class="az-waiting-copy"></span></p></div><div class="az-correction-bar"><div class="az-correction correction" role="group" aria-label="Spelling corrections" hidden><button class="suggestion" type="button" data-highlighted="true"></button></div><span id="az-correction-status" class="az-visually-hidden" role="status"></span></div>
  <p id="az-speech-note" class="az-visually-hidden">Your party can see your answer as you type.</p><p class="az-connection" role="status" hidden></p><p class="az-event az-visually-hidden" role="status"></p><details id="az-used-panel"><summary class="az-answers-title">Already used</summary><ul class="az-answers" tabindex="0" aria-label="Answers already used"></ul></details><div class="az-match-status"></div></div>
  </section>
  <section class="az-winner" hidden aria-label="Match result"><h3 id="az-winner-name"></h3><button id="az-rematch" class="az-btn az-btn--bright" type="button">Rematch</button></section>
@@ -118,7 +118,10 @@
   const tip=q('.az-correction'),announce=q('#az-correction-status');
   const suggested=correction?'Use '+correction.name+'?':'';
   if(announce.textContent!==suggested)announce.textContent=suggested;
-  if(correction&&q('.az-correction-text').textContent!==suggested)q('.az-correction-text').textContent=suggested;
+  if(correction){
+   const chip=tip.querySelector('.suggestion');
+   if(chip.textContent!==correction.name){chip.textContent=correction.name;chip.setAttribute('aria-label','Accept '+correction.name)}
+  }
   tip.hidden=paused||!correction;
  }
  function updatePrepClock(){
@@ -654,7 +657,9 @@
   else if(!input.disabled){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length)}
  }
  q('#az-guess').addEventListener('submit',e=>{e.preventDefault();void submitGuess()});
- q('.az-correction').addEventListener('click',()=>void submitGuess(true));
+ const correctionChip=q('.az-correction .suggestion');
+ correctionChip.addEventListener('pointerdown',e=>{if(document.activeElement===q('#az-answer'))e.preventDefault()});
+ correctionChip.addEventListener('click',()=>void submitGuess(true));
  async function copy(text){
   if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return}
   const temp=document.createElement('textarea');temp.value=text;temp.readOnly=true;temp.style.position='absolute';temp.style.opacity='0';panel.append(temp);temp.select();const ok=document.execCommand('copy');temp.remove();if(!ok)throw Error('copy');

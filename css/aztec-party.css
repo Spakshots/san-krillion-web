@@ -308,14 +308,25 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
 .az-preview-waiting .az-stage,.az-preview-waiting #az-used-panel{visibility:hidden}
 .az-preview-waiting .az-answer-dock{pointer-events:none}
 
-.az-turn-slot .az-correction:not([hidden]){
- position:absolute;z-index:4;bottom:calc(100% + .4rem);left:50%;translate:-50% 0;
- display:inline-flex;align-items:center;justify-content:center;gap:.65rem;cursor:pointer;
- max-width:100%;min-width:min(100%,180px);min-height:42px;padding:.36rem .7rem;
- border:1px solid #a1d7a6;border-radius:4px;background:#213a31;color:#fff0cc;
- box-shadow:0 3px #130f1c;font:700 clamp(13px,2.2vmin,17px)/1.2 "Plex Readout",monospace;
+/* Always reserve the chip row. Match the Daily chip and align it to the input. */
+.az-correction-bar{
+ height:41px;min-width:0;padding:4px calc(var(--go) + var(--gap)) 0 calc(var(--dial) + var(--gap));
 }
-.az-correction-text{min-width:0;overflow-wrap:anywhere}
-.az-correction kbd{color:#b3edc7}
-.az-correction:hover,.az-correction:focus-visible{background:#315545}
-.az-correction:focus-visible{outline:2px solid #fff4ce;outline-offset:2px}
+.az-correction-bar .correction{margin:0;gap:4px}
+.az-correction-bar .suggestion{
+ cursor:pointer;min-height:34px;max-width:100%;padding:4px 6px;
+ border-color:#b9bfcd;border-radius:4px;background:#3a4053;color:#fff;
+ font-size:13px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.az-correction-bar .suggestion:focus-visible{outline:2px solid #ffdda1}
+.az-preview-waiting .az-correction-bar{visibility:hidden}
+
+/* Match the normal Daily prompt card outline and proportions. */
+.az-game .az-stage{
+ background:#1b202b;border:2px solid #f1f4f8;border-radius:9px;
+ box-shadow:4px 5px 0 #080b12;
+}
+.az-answer-dock .az-waiting:not([hidden]){
+ border:2px solid #f1f4f8;border-radius:9px;clip-path:none;
+ box-shadow:inset 0 3px #cfab674d,inset 0 -3px #071914a8,4px 5px 0 #080b12;
+}

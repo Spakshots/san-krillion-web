@@ -40,31 +40,11 @@
 }
 @media(prefers-reduced-motion:reduce){.az-victory-emblem::before,.az-victory-emblem::after{animation:none!important}}
 
-/* Match result: show the arena title, guardian and ticket together. */
-.az-in-match .az-courtyard:has(.az-winner:not([hidden])){
- min-block-size:0;block-size:100dvh;
- grid-template-rows:auto minmax(0,1fr) auto;
- grid-template-columns:minmax(0,1fr);
- padding:max(9px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));
- row-gap:clamp(3px,1dvh,10px);
-}
-.az-in-match .az-courtyard:has(.az-winner:not([hidden])) .az-arena-mark{
- display:block;position:static;transform:none;grid-column:1;grid-row:1;align-self:end;min-width:0;
-}
-.az-courtyard:has(.az-winner:not([hidden])) .az-arena-mark :is(span,small){display:none}
-.az-courtyard:has(.az-winner:not([hidden])) .az-arena-mark strong{
- display:block;margin:0;white-space:nowrap;font-size:clamp(1.5rem,5.5vmin,2.65rem);line-height:1;
-}
-.az-in-match .az-courtyard:has(.az-winner:not([hidden])) .az-pit{
- grid-column:1;grid-row:2;align-self:stretch;width:min(95%,830px);height:auto;min-height:0;margin:0;transform:none;
-}
-.az-courtyard:has(.az-winner:not([hidden])) .az-guardian{
- top:77%;height:72%;width:min(40%,225px);
-}
+/* Results overlay the existing scene; no track, guardian, or seat reflow. */
 .az-in-match .az-courtyard > .az-winner:not([hidden]){
- position:relative;left:auto;top:auto;transform:none;grid-column:1;grid-row:3;
- align-self:start;justify-self:center;
- width:min(94%,385px);max-height:53dvh;padding:clamp(.42rem,1.45vmin,.84rem);
+ position:absolute;left:50%;top:min(50%,50dvh);transform:translate(-50%,-50%);
+ width:min(94%,385px);max-height:calc(100dvh - 24px);
+ overflow:auto;padding:clamp(.42rem,1.45vmin,.84rem);
 }
 .az-in-match .az-courtyard > .az-winner.az-victory-active{gap:.36rem}
 .az-winner .az-victory-title{white-space:nowrap;font-size:clamp(1.35rem,5.65vmin,2.15rem)}
@@ -73,13 +53,11 @@
 .az-winner .az-victory-card{gap:.4rem}
 .az-winner .az-victory-stat{padding:.3rem .37rem}
 .az-winner #az-rematch:not([hidden]){min-height:38px}
-@media(max-height:525px) and (orientation:landscape){
- .az-in-match .az-courtyard:has(.az-winner:not([hidden])){
-  grid-template-columns:minmax(0,1fr) minmax(205px,34vw);grid-template-rows:auto minmax(0,1fr);
-  column-gap:clamp(7px,1.5vw,20px);padding-inline:clamp(10px,2vw,24px);
- }
- .az-in-match .az-courtyard > .az-winner:not([hidden]){
-  grid-column:2;grid-row:1 / 3;align-self:center;width:100%;max-height:calc(100dvh - 22px);
- }
- .az-courtyard:has(.az-winner:not([hidden])) .az-guardian{top:79%;height:70%;width:min(46%,175px)}
+
+/* A tiny copy of the arena's actual Aztec sprite fits in the header row. */
+.az-victory-head:has(.az-victory-mascot){grid-template-columns:auto minmax(0,1fr) auto}
+.az-victory-mascot{
+ display:block;align-self:center;width:clamp(25px,7vmin,42px);height:auto;
+ max-height:54px;object-fit:contain;image-rendering:pixelated;
+ filter:drop-shadow(0 1px 1px #241724);
 }
