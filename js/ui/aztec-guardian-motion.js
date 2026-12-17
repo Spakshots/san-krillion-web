@@ -40,7 +40,7 @@
   try {
    const Audio=window.AudioContext||window.webkitAudioContext;
    if(!Audio)return;
-   audio ||= new Audio();
+   audio ||= globalThis.SanAztecAudio?.getContext?.() || new Audio();
    if(audio.state!=='running')void audio.resume().catch(()=>{});
   }catch{}
  }

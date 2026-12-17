@@ -246,3 +246,20 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
 
 .az-invite-actions{position:relative}
 .az-copy-feedback{position:absolute;z-index:3;inset-inline-end:0;top:calc(100% + .32rem);width:max-content;max-width:min(65vw,230px);pointer-events:none;color:#fff;font-size:.75rem;line-height:1.2;text-shadow:0 1px 3px #190d1c}
+
+/* The local player's next-heart progress fits under their existing seat label. */
+.az-seat-credit{position:absolute;top:100%;left:50%;translate:-50% 0;width:clamp(15px,3.4vw,29px);height:3px;background:#2c1825;box-shadow:0 1px 1px #150d17;pointer-events:none}
+.az-seat-credit::after{content:"";display:block;height:100%;width:var(--az-credit,0%);background:#83e8c5}
+.az-earned-heart{position:absolute;z-index:3;left:50%;bottom:85%;pointer-events:none;font-size:clamp(14px,2.5vw,24px);line-height:1;color:#b1f5cd;text-shadow:0 1px 2px #171323;animation:az-earned-heart 650ms ease-out both}
+@keyframes az-earned-heart{0%{opacity:0;transform:translate(-50%,7px) scale(.8)}28%{opacity:1;transform:translate(-50%,-5px) scale(1.15)}100%{opacity:0;transform:translate(-50%,-23px) scale(.9)}}
+@media(prefers-reduced-motion:reduce){.az-earned-heart{display:none}}
+
+@media (pointer:coarse){
+ .az-game #az-answer{font-size:max(16px,1em)}
+ .az-modal.az-keyboard-open .az-game{box-sizing:border-box;top:var(--az-keyboard-top,0px);bottom:auto;height:var(--az-keyboard-height,100dvh);padding-block:.42rem .35rem;row-gap:.32rem}
+ .az-modal.az-keyboard-open .az-stage{padding:.4rem .6rem}
+ .az-modal.az-keyboard-open .az-stage .az-kicker{display:none}
+ .az-modal.az-keyboard-open .az-stage h3{font-size:clamp(.86rem,3.4vw,1.22rem)}
+ .az-modal.az-keyboard-open .az-control-rail{visibility:hidden}
+ .az-modal.az-keyboard-open .az-answer-dock .az-answers{max-height:min(24dvh,88px)}
+}

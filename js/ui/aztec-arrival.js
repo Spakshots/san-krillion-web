@@ -45,6 +45,7 @@
   departing?.remove();departing=null;
   cancelAnimationFrame(revealRaf);revealRaf=0;revealEdge?.remove();revealEdge=null;
   arrivalCue?.remove();arrivalCue=null;
+  globalThis.SanAztecAudio?.stopTravel();
   if(reset)active=null;
  }
  // One ring of jade and gold light wakes up on the arena floor, not on the track.
@@ -76,11 +77,13 @@
   const cleanup=()=>{
    if(departing===frame){
     departing=null;cancelAnimationFrame(revealRaf);revealRaf=0;
+    globalThis.SanAztecAudio?.stopTravel();
     revealEdge?.remove();revealEdge=null;
    }
    frame.remove();
   };
   frame.classList.add('az-arrival-destination');pulseCourtyard();
+  globalThis.SanAztecAudio?.play('peel',active);
   if(!globalThis.CSS?.supports?.('clip-path','polygon(0% 0%, 100% 0%, 100% 100%)')){
    frame.addEventListener('animationend',cleanup,{once:true});setTimeout(cleanup,420);return;
   }
@@ -204,6 +207,7 @@
    const elapsed=reverse?cutoff*(1-clamp((t-250)/1850)):initialElapsed+t;
    const p=clamp(elapsed/cutoff);
    canvas.dataset.sceneProgress=p.toFixed(3);
+   globalThis.SanAztecAudio?.travel(reverse?1-p:p,reverse);
    const cw=Math.max(1,innerWidth),ch=Math.max(1,innerHeight);
    const compact=matchMedia('(pointer:coarse) and (max-width:950px)').matches;
    const portrait=compact&&cw<=560&&ch>cw;
@@ -268,7 +272,10 @@
   canvas.dataset.palette=phase.toLowerCase();canvas.setAttribute('aria-hidden','true');
   modal.append(canvas);
   run(canvas,scenes,phase,performance.now(),0,true);
-  return new Promise(resolve=>setTimeout(()=>{if(layer===canvas)clear();resolve()},2150));
+  return new Promise(resolve=>setTimeout(()=>{
+   if(layer===canvas){clear();globalThis.SanAztecAudio?.play('dock');}
+   resolve();
+  },2150));
  }
  function update(room){
   const remaining=Number(room?.travelMs??room?.boardingMs)||0;

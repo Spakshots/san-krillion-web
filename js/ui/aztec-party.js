@@ -28,6 +28,7 @@
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const COUNTDOWN_MS=5000,TRAVEL_MS=3000;
  let timedSnapshot=null,snapshotAt=0,clockTicker=0,lastCountdownDigit='',prepClock=null,impact=null,impactTimer=0,seenCue='';
+ let winCueTimer=0,seenWinCue='',focusedResultKey='',finishHold='',finishHoldTimer=0;
  let speechTimer=0,speechSending=false,queuedSpeech=null,localSpeech=null,speechSeq=Date.now();
  const $=(selector,base=document)=>base.querySelector(selector);
  const stored=(storage,k)=>{try{return storage===localStorage?localStorage.getItem(k):sessionStorage.getItem(k)}catch{return null}};
@@ -156,6 +157,7 @@
    countdownMessage.style.top=Math.max(12,Math.round(artTop-frame.top-countdownMessage.offsetHeight-12))+'px';
    if(lastCountdownDigit!==n){
     lastCountdownDigit=n;c.textContent=n;
+    globalThis.SanAztecAudio?.countdown(Number(n),prepClock?.key);
     if(!motion.matches&&c.animate){
      c.getAnimations().forEach(a=>a.cancel());
      c.animate([{scale:.68,opacity:.52},{scale:1.15,opacity:1,offset:.60},{scale:1,opacity:1}],{duration:285,easing:'cubic-bezier(.19,.74,.29,1)',fill:'both'});
@@ -192,8 +194,12 @@
   if(!old||old.turn===next.turn)return;
   if(handoffEffect)clearHandoff();
   if(old.code!==next.code||old.match!==next.match||next.turn!==old.turn+1||
-     room.latest?.kind!=='answer'||room.latest.by!==old.name||old.name===next.name||
-     motion.matches||document.hidden)return;
+     room.latest?.kind!=='answer'||room.latest.by!==old.name||old.name===next.name||document.hidden)return;
+  const bonus=Number(room.latest.earned)>0;
+  const cueKey=next.code+':'+next.match+':'+next.turn;
+  globalThis.SanAztecAudio?.play(bonus?'bonus':'pass',cueKey);
+  if(motion.matches)return;
+  if(bonus)animateBonusHeart(old.name);
   const fromIndex=riders.findIndex(p=>p.name===old.name);
   const pit=q('.az-pit'),from=seatFor(old.name),to=seatFor(next.name);
   if(fromIndex<0||!from||!to)return;
@@ -227,6 +233,26 @@
   const target=seatFor(name),guardian=q('.az-guardian');
   if(target&&guardian)globalThis.SanAztecGuardian?.play(guardian,target);
  }
+ function animateBonusHeart(name){
+  const seat=seatFor(name);if(!seat)return;
+  const pulse=document.createElement('span');
+  pulse.className='az-earned-heart';pulse.textContent='♥';pulse.setAttribute('aria-hidden','true');
+  seat.append(pulse);setTimeout(()=>pulse.remove(),700);
+ }
+ const finishWaiting=()=>Boolean(room&&finishHold===room.code+':'+room.match);
+ function maybeWinCue(){
+  if(!room?.winner||!isFinished(room.phase)||impact||finishWaiting())return;
+  const key=room.code+':'+room.match;
+  if(seenWinCue===key)return;
+  seenWinCue=key;
+  if(!isPlaying(phase)&&!timedWin)return;
+  clearTimeout(winCueTimer);
+  winCueTimer=setTimeout(()=>{
+   if(!modal.open||document.hidden||!isFinished(room?.phase)||key!==room.code+':'+room.match)return;
+   globalThis.SanAztecAudio?.play('win',key);
+  },140);
+ }
+ let timedWin=false;
  function prepareImpact(){
   const ev=room?.latest;
   if(ev?.kind!=='timeout')return false;
@@ -235,13 +261,34 @@
   seenCue=key;
   if(!isPlaying(phase)||motion.matches||!modal.open)return false;
   clearTimeout(impactTimer);impact={name:ev.name};
-  impactTimer=setTimeout(()=>{impact=null;if(modal.open)render()},410);
+  impactTimer=setTimeout(()=>{
+   impact=null;if(!modal.open)return;
+   if(ev.eliminated&&isFinished(room?.phase)&&!motion.matches&&!headingHome){
+    // Give the final fall its own beat before the result enters. Gameplay
+    // is already over on the server and no additional fuse is started.
+    finishHold=room.code+':'+room.match;
+    clearTimeout(finishHoldTimer);
+    finishHoldTimer=setTimeout(()=>{finishHold='';if(modal.open)render()},720);
+   }
+   render();
+   if(ev.eliminated&&!headingHome){
+    const station=seatFor(ev.name);
+    if(station?.classList.contains('is-out')){
+     globalThis.SanAztecKnockout?.play(q('.az-pit'),station,key,()=>{
+      if(modal.open&&!headingHome)globalThis.SanAztecAudio?.play('knockout',key);
+     });
+    }
+   }
+  },410);
   return true;
  }
  function render(){
   if(timedSnapshot!==room){timedSnapshot=room;snapshotAt=performance.now()}
   if(headingHome)return;
   const newImpact=prepareImpact();
+  if(!isFinished(room?.phase))timedWin=false;
+  else if(newImpact)timedWin=true;
+  maybeWinCue();
   q('.az-entry').hidden=Boolean(room||session);
   q('.az-lobby').hidden=!room||room.phase!=='lobby';
   const inMatch=!!room&&isPlaying(room.phase),finished=!!room&&isFinished(room.phase);
@@ -258,7 +305,8 @@
   const statusHost=inMatch?q('.az-match-status'):q('.az-body');
   if(statusNode.parentNode!==statusHost)statusHost.append(statusNode);
   if(!inMatch)q('#az-used-panel').open=false;
-  q('.az-winner').hidden=!finished||Boolean(impact);
+  q('.az-winner').hidden=!finished||Boolean(impact)||finishWaiting();
+  queueKeyboard();
   q('.az-players').hidden=!room||inMatch||finished;
   q('#az-footer').hidden=!session;
   controls.forEach(s=>{q(s).disabled=dispatching});
@@ -266,7 +314,7 @@
   renderSpeech();
   updateHandoff();
   if(newImpact)animateTimeout(impact.name);
-  if(finished&&!impact&&room.winner)globalThis.SanAztecWin?.play(arena,seatFor(room.winner),room.code+':'+room.match);
+  if(finished&&!impact&&!finishWaiting()&&room.winner)globalThis.SanAztecWin?.play(arena,seatFor(room.winner),room.code+':'+room.match);
   else if(!finished)globalThis.SanAztecWin?.clear();
   globalThis.SanAztecArrival?.update(room);
   tickClock();
@@ -313,10 +361,23 @@
    const answerKey=JSON.stringify(used);
    if(q('.az-answers').dataset.key!==answerKey){q('.az-answers').dataset.key=answerKey;const nodes=used.map(item=>{const li=document.createElement('li');li.textContent=typeof item==='string'?item:(item.name||item.answer||'');return li});if(!nodes.length){const li=document.createElement('li');li.textContent='None yet';nodes.push(li)}q('.az-answers').replaceChildren(...nodes)}
   }
-  if(isFinished(p)){
+  const winnerPanel=q('.az-winner'),winnerHeading=q('#az-winner-name');
+  if(isFinished(p)&&!impact&&!finishWaiting()){
    const w=typeof room.winner==='string'?room.winner:room.winner?.name;
-   q('#az-winner-name').textContent=w?w+' won':'The match is over';
+   const matchKey=room.code+':'+room.match;
+   winnerHeading.textContent=w?w+' won':'The match is over';
    q('#az-rematch').hidden=!host;
+   const card=w&&me?.name===w?globalThis.SanAztecVictoryCard?.mount(winnerPanel,{
+    name:w,points:me.points,hearts:me.hearts,answers:me.answers,bonusHearts:me.bonusHearts,matchKey
+   }):null;
+   if(!card)globalThis.SanAztecVictoryCard?.clear(winnerPanel);
+   if(focusedResultKey!==matchKey){
+    focusedResultKey=matchKey;
+    const title=card?.querySelector('.az-victory-title')||winnerHeading;
+    title.tabIndex=-1;title.focus({preventScroll:true});
+   }
+  }else if(!isFinished(p)){
+   focusedResultKey='';globalThis.SanAztecVictoryCard?.clear(winnerPanel);
   }
   const players=room.players||[], playerKey=JSON.stringify(players);
   if(q('.az-players').dataset.key!==playerKey){
@@ -332,7 +393,7 @@
     return li;
    }));
   }
-  if(phase!==p&&pageWasOpen){if(p==='lobby')q('#az-lobby-hint').setAttribute('aria-live','polite');if(isFinished(p)){q('#az-winner-name').tabIndex=-1;q('#az-winner-name').focus({preventScroll:true})}}
+  if(phase!==p&&pageWasOpen&&p==='lobby')q('#az-lobby-hint').setAttribute('aria-live','polite');
   phase=p;pageWasOpen=true;
  }
  let previousSeats='',previousUrgency='';
@@ -370,6 +431,17 @@
    if(playing||finished)hearts.setAttribute('aria-label',out?'Eliminated':shownHearts+' hearts');
    const spark=document.createElement('i');spark.className='az-fuse-spark';spark.setAttribute('aria-hidden','true');
    const meta=document.createElement('span');meta.className='az-seat-meta';meta.append(tag,hearts);
+   // Your own bonus meter stays tucked under the existing badge, not a second scoreboard.
+   const goal=Number(room?.settings?.pointsPerHeart),credit=Number(player.heartProgress)||0;
+   if(player.you&&playing&&credit>0&&goal>0&&player.hearts<(room?.settings?.heartCap??5)){
+    const meter=document.createElement('span');meter.className='az-seat-credit';
+    meter.setAttribute('role','progressbar');meter.setAttribute('aria-label','Progress toward another heart');
+    meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax',String(goal));
+    meter.setAttribute('aria-valuenow',String(Math.min(goal,credit)));
+    meter.setAttribute('aria-valuetext',credit+' of '+goal+' rarity points');
+    meter.style.setProperty('--az-credit',Math.min(100,credit*100/goal)+'%');
+    meta.append(meter);
+   }
    const bubble=document.createElement('span');bubble.className='az-speech';bubble.hidden=true;
    const word=document.createElement('span');word.className='az-speech-word';bubble.append(word);
    cell.append(spark,img,meta,bubble);
@@ -485,7 +557,7 @@
  q('#az-create').addEventListener('click',()=>enter('create'));
  q('#az-code').addEventListener('input',e=>{e.target.value=cleanCode(e.target.value)});
  q('#az-start').addEventListener('click',()=>act('start'));
- q('#az-rematch').addEventListener('click',()=>act('rematch'));
+ q('#az-rematch').addEventListener('click',()=>{globalThis.SanAztecKnockout?.stop();void act('rematch')});
  q('#az-leave').addEventListener('click',()=>act('leave'));
  q('#az-settings-form').addEventListener('submit',e=>{e.preventDefault();const settings=Object.fromEntries([...new FormData(e.target)].map(([key,value])=>[key,Number(value)]));act('settings',{settings})});
  function typing(event){
@@ -529,7 +601,7 @@
   if(modal.open)return;
   const sun=globalThis.Mesa?.sunAngle(new Date());
   modal.dataset.light=Number.isFinite(sun)?(sun>=-6&&sun<=6?'sunset':sun>6?'day':'night'):'night';
-  modal.showModal();
+  modal.showModal();queueKeyboard();
   if(!motion.matches)void globalThis.SanAztecGuardian?.prepare(q('.az-guardian'));
   clearInterval(clockTicker);clockTicker=setInterval(tickClock,85);
   render();
@@ -564,12 +636,46 @@
  modal.addEventListener('click',e=>{const close=backdropPointer&&isBackdrop(e);backdropPointer=false;if(close)goHome(e)});
  modal.addEventListener('close',()=>{
   clearTimeout(copyFeedbackTimer);q('#az-copy-feedback').textContent='';
+  clearTimeout(winCueTimer);clearTimeout(finishHoldTimer);finishHold='';globalThis.SanAztecAudio?.stopTravel();
+  modal.classList.remove('az-keyboard-open');modal.style.removeProperty('--az-keyboard-top');modal.style.removeProperty('--az-keyboard-height');
   backdropPointer=false;syncing=false;pendingSync=false;prepClock=null;clearSpeech();clearHandoff();lastFuseTurn=null;
   clearTimeout(pollId);clearInterval(clockTicker);clearTimeout(impactTimer);impact=null;epoch++;activePoll?.abort();
   globalThis.SanAztecWin?.clear();
+  globalThis.SanAztecVictoryCard?.clear(q('.az-winner'));focusedResultKey='';
   globalThis.SanAztecGuardian?.stop();
+  globalThis.SanAztecKnockout?.stop();
   globalThis.SanAztecArrival?.update(null);
  });
+ // Mobile keyboards shrink the visual viewport without always changing the
+ // layout viewport. Refit the prompt and answer row, not the arena artwork.
+ const softViewport=window.visualViewport,canHaveKeyboard=matchMedia('(pointer: coarse)');
+ let viewportRAF=0,fullViewportHeight=0,viewportWidth=0;
+ function fitKeyboard(){
+  viewportRAF=0;
+  if(!softViewport||!canHaveKeyboard.matches||!modal.open)return;
+  const height=Math.max(softViewport.height,innerHeight,document.documentElement.clientHeight);
+  const focused=document.activeElement===q('#az-answer');
+  const width=document.documentElement.clientWidth;
+  const wasOpen=modal.classList.contains('az-keyboard-open');
+  if(width!==viewportWidth||(!focused&&!wasOpen))fullViewportHeight=height;
+  else fullViewportHeight=Math.max(fullViewportHeight,height);
+  viewportWidth=width;
+  const active=(focused||wasOpen)&&!q('.az-game').hidden&&Math.abs(softViewport.scale-1)<.08&&fullViewportHeight-softViewport.height>=95;
+  modal.classList.toggle('az-keyboard-open',active);
+  if(active){
+   const y=q('.az-courtyard').getBoundingClientRect().top;
+   modal.style.setProperty('--az-keyboard-top',Math.max(0,Math.round(softViewport.offsetTop-y))+'px');
+   modal.style.setProperty('--az-keyboard-height',Math.floor(softViewport.height)+'px');
+  }else{
+   modal.style.removeProperty('--az-keyboard-top');modal.style.removeProperty('--az-keyboard-height');
+  }
+ }
+ function queueKeyboard(){if(!viewportRAF)viewportRAF=requestAnimationFrame(fitKeyboard)}
+ softViewport?.addEventListener('resize',queueKeyboard,{passive:true});
+ softViewport?.addEventListener('scroll',queueKeyboard,{passive:true});
+ window.addEventListener('resize',queueKeyboard,{passive:true});
+ modal.addEventListener('focusin',queueKeyboard);
+ modal.addEventListener('focusout',queueKeyboard);
  modal.addEventListener('cancel',e=>{
   const history=q('#az-used-panel');
   if(history.open){
