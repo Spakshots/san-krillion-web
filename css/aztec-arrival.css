@@ -1,28 +1,7 @@
-/* Arrival uses a server-relative timeline; no game action waits on the effect. */
-.az-arrival{--az-arrival-time:4200ms;position:fixed;inset:0;z-index:500;isolation:isolate;pointer-events:none;overflow:hidden;background:#252039;opacity:0;animation:az-arrival-screen var(--az-arrival-time) linear both;animation-delay:calc(0ms - var(--az-arrival-elapsed,0ms))}
-.az-arrival::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,#110c2520,transparent 32%,transparent 61%,#110c2560)}
-.az-arrival-campus,.az-arrival-jungle,.az-arrival-vignette,.az-arrival-foreground{position:absolute;inset:-2%;background-position:center;background-size:cover;background-repeat:no-repeat}
-.az-arrival-campus{background-color:#354465;background-image:url('../assets/art/world-day-clean.webp');background-size:auto 91%;background-position:5.5% top;animation-name:az-arrival-campus}
-.az-arrival-jungle{background-color:#21372b;background-image:url('../assets/aztec/jungle.svg');animation-name:az-arrival-jungle;opacity:0}
-.az-arrival-foreground{background-image:url('../assets/aztec/jungle-foreground.svg');z-index:4;animation-name:az-arrival-foreground;opacity:0}
-.az-arrival-vignette{z-index:5;background:radial-gradient(ellipse at center,transparent 45%,#160e216b 100%)}
-.az-arrival-bed{position:absolute;left:0;right:0;top:76%;bottom:0;z-index:2;
- background:repeating-linear-gradient(90deg,#473647 0 17px,#b9927c 17px 24px) 0 9px/auto 5px repeat-x,linear-gradient(180deg,#ac8d71 0 2px,#2a2430 2px 8px,transparent 8px 17px,#a28973 17px 19px,#383039 19px 100%);animation-name:az-arrival-bed}
-.az-arrival-train{width:clamp(137px,24vw,280px);position:absolute;left:50%;bottom:23%;z-index:3;animation-name:az-arrival-train;filter:drop-shadow(0 7px 6px #24152999)}
-.az-arrival-train svg{width:100%;height:auto;display:block}
-.az-arrival-stamp{position:absolute;z-index:6;bottom:6%;left:50%;margin:0;width:100%;transform:translateX(-50%);text-align:center;color:#fff0cd;text-shadow:0 2px 4px #160e19,0 1px 6px #160e19;font:400 clamp(.62rem,2.2vw,1rem)/1.25 "Mesa Screen",monospace;letter-spacing:.15em}
-.az-arrival-stamp-campus{animation-name:az-arrival-stamp-campus}.az-arrival-stamp-jungle{animation-name:az-arrival-stamp-jungle}
-.az-arrival :is(.az-arrival-campus,.az-arrival-jungle,.az-arrival-foreground,.az-arrival-bed,.az-arrival-train,.az-arrival-stamp){
- animation-duration:var(--az-arrival-time);animation-delay:calc(0ms - var(--az-arrival-elapsed,0ms));animation-fill-mode:both;animation-timing-function:linear;
-}
-@keyframes az-arrival-screen{0%{opacity:0}7%,87%{opacity:1}100%{opacity:0}}
-@keyframes az-arrival-campus{0%,37%{transform:scale(1.025)}62%,100%{transform:translateX(-3%) scale(1.07)}}
-@keyframes az-arrival-jungle{0%,34%{opacity:0;transform:translateX(2%) scale(1.035)}62%{opacity:1}100%{opacity:1;transform:translateX(-3%) scale(1.09)}}
-@keyframes az-arrival-foreground{0%,44%{opacity:0;transform:translateX(7%) scale(1.13)}62%{opacity:1}100%{opacity:1;transform:translateX(-9%) scale(1.16)}}
-@keyframes az-arrival-bed{0%,16%{background-position:0 9px,0 0}100%{background-position:-560px 9px,0 0}}
-@keyframes az-arrival-train{0%,15%{left:45%;transform:translate(-50%,0)}37%{left:51%;transform:translate(-50%,0)}64%{left:67%;transform:translate(-50%,1px)}85%{left:114%;transform:translate(-50%,-1px)}100%{left:140%;transform:translate(-50%,0)}}
-@keyframes az-arrival-stamp-campus{0%,8%,43%,100%{opacity:0}14%,31%{opacity:1}}
-@keyframes az-arrival-stamp-jungle{0%,45%,93%,100%{opacity:0}60%,82%{opacity:1}}
+/* Full-screen, continuous route. No timed display rule can delay a turn. */
+.az-arrival{position:fixed;inset:0;z-index:500;isolation:isolate;pointer-events:none;overflow:hidden;background:#212039}
+.az-arrival-world{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+.az-arrival-train{position:absolute;z-index:2;display:block;transform:translateX(-50%);filter:drop-shadow(0 6px 4px #29122288)}
+.az-arrival-train svg{display:block;width:100%;height:auto}
+.az-arrival-gate{position:absolute;inset-block:0;width:clamp(18px,7vw,82px);z-index:3;background:repeating-linear-gradient(0deg,transparent 0 22px,#231d273b 22px 24px),linear-gradient(90deg,#191c25,#4c463c 12%,#76664c 26%,#37342e 87%,#171c23);filter:drop-shadow(6px 0 7px #21182175)}
 @media(prefers-reduced-motion:reduce){.az-arrival{display:none!important}}
-
-@media(max-aspect-ratio:1/1){.az-arrival-campus{background-position:13.5% top}}

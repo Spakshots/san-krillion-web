@@ -48,15 +48,18 @@
  </section>
  <section class="az-game" hidden aria-label="Party match">
  <div class="az-stage"><p class="az-kicker">CURRENT PROMPT</p><h3 id="az-prompt" tabindex="-1"></h3><p class="az-turn" aria-live="polite"></p></div>
- <form id="az-guess"><label class="az-answer-label" for="az-answer">Your answer</label><div class="az-guessform"><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send"><button class="az-btn az-btn--bright" type="submit">Pass</button></div></form>
- <p class="az-event" role="status"></p><div id="az-used-panel"><h4 class="az-answers-title">Already used</h4><ul class="az-answers"></ul></div>
+ <div class="az-answer-dock"><form id="az-guess"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="az-guessform"><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send"><button class="az-btn az-btn--bright" type="submit">GO</button></div></form>
+ <p class="az-event" role="status"></p><details id="az-used-panel"><summary class="az-answers-title">Already used</summary><ul class="az-answers"></ul></details><div class="az-match-status"></div></div>
  </section>
  <section class="az-winner" hidden aria-label="Match result"><h3 id="az-winner-name"></h3><p class="az-hint">Party results don’t affect the daily leaderboard.</p><button id="az-rematch" class="az-btn az-btn--bright" type="button">Rematch</button></section>
  <ul class="az-players" aria-label="Riders" hidden></ul>
  <div class="az-toolbar" id="az-footer" hidden><button id="az-leave" class="az-btn" type="button">Leave party</button></div>
  <p id="az-status" class="az-status" role="status"></p>
  </div>`;
- const q=s=>$(s,panel), status=msg=>{if(q('#az-status').textContent!==msg)q('#az-status').textContent=msg};
+ const gamePanel=panel.querySelector('.az-game');
+ $('.az-courtyard',arena).append(gamePanel);
+ const statusNode=panel.querySelector('#az-status');
+ const q=s=>$(s,arena), status=msg=>{if(q('#az-status').textContent!==msg)q('#az-status').textContent=msg};
  const controls=['#az-create','#az-entry-form button[type=submit]','#az-ready','#az-start','#az-rematch','#az-settings-form button','#az-leave','#az-guess button'];
  const options=[
   ['lives','Starting hearts',1,5],['heartCap','Heart cap',1,9],['pointsPerHeart','Points per heart',100,2000],
@@ -88,7 +91,12 @@
  function render(){
   q('.az-entry').hidden=Boolean(room||session);
   q('.az-lobby').hidden=!room||room.phase!=='lobby';
-  q('.az-game').hidden=!room||!isPlaying(room.phase);
+  const inMatch=!!room&&isPlaying(room.phase);
+  q('.az-game').hidden=!inMatch;
+  arena.classList.toggle('az-in-match',inMatch);
+  const statusHost=inMatch?q('.az-match-status'):q('.az-body');
+  if(statusNode.parentNode!==statusHost)statusHost.append(statusNode);
+  if(!inMatch)q('#az-used-panel').open=false;
   q('.az-winner').hidden=!room||!isFinished(room.phase);
   q('.az-players').hidden=!room||isPlaying(room.phase);
   q('#az-footer').hidden=!session;
@@ -168,9 +176,10 @@
   const nodes=players.map((player,index)=>{
    const angle=(index+.5)*Math.PI*2/Math.max(2,players.length)+Math.PI/2;
    const x=Math.round((50+41*Math.cos(angle))*100)/100;
-   const y=Math.round((52+35*Math.sin(angle))*100)/100;
+   const y=Math.round((67+19*Math.sin(angle))*100)/100;
+   const depth=.76+.24*(y-48)/38;
    const cell=document.createElement('li');
-   cell.className='az-seat';cell.style.setProperty('--az-x',x+'%');cell.style.setProperty('--az-y',y+'%');cell.style.setProperty('--az-drift',-(index%5)*.29+'s');cell.style.zIndex=String(Math.round(y));
+   cell.className='az-seat';cell.style.setProperty('--az-x',x+'%');cell.style.setProperty('--az-y',y+'%');cell.style.setProperty('--az-depth',depth.toFixed(2));cell.style.zIndex=String(Math.round(y));
    const out=(playing||finished)&&player.hearts===0;
    cell.classList.toggle('is-active',Boolean(playing&&player.active));
    cell.classList.toggle('is-you',Boolean(player.you));cell.classList.toggle('is-out',out);
@@ -180,7 +189,8 @@
    const hearts=document.createElement('span');hearts.className='az-seat-hearts';hearts.textContent=playing||finished?('♥'.repeat(Math.min(9,Math.max(0,player.hearts??0)))||'Out'):(player.ready?'READY':'WAIT');
    if(playing||finished)hearts.setAttribute('aria-label',out?'Eliminated':player.hearts+' hearts');
    const spark=document.createElement('i');spark.className='az-fuse-spark';spark.setAttribute('aria-hidden','true');
-   cell.append(spark,img,tag,hearts);
+   const meta=document.createElement('span');meta.className='az-seat-meta';meta.append(tag,hearts);
+   cell.append(spark,img,meta);
    return cell;
   });
   layer.replaceChildren(...nodes);
