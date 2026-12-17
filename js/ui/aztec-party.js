@@ -26,7 +26,7 @@
  countdownMessage.innerHTML='<span class="az-visually-hidden">Match starts in</span><strong>5</strong>';
  modal.append(countdownMessage);
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
- const COUNTDOWN_MS=5000,TRAVEL_MS=3000;
+ const COUNTDOWN_MS=5000,TRAVEL_MS=3000,STRIKE_WINDUP_MS=350,BOLT_MS=1500;
  let timedSnapshot=null,snapshotAt=0,clockTicker=0,lastCountdownDigit='',prepClock=null,impact=null,impactTimer=0,seenCue='';
  let winCueTimer=0,seenWinCue='',focusedResultKey='',finishHold='',finishHoldTimer=0;
  let speechTimer=0,speechSending=false,queuedSpeech=null,localSpeech=null,speechSeq=Date.now();
@@ -40,7 +40,7 @@
  panel.innerHTML=`<header class="az-head"><a class="az-back" href="./" aria-label="San Krillion home"><img src="./assets/art/mark.svg" alt="" width="37" height="37"></a><p class="az-kicker">FRIENDS ONLY</p><h1 id="az-title" tabindex="-1">Aztec Mode</h1></header>
  <div class="az-body">
  <section class="az-entry" aria-label="Find your private party">
- <p>Pass the fuse. Keep your last heart.</p>
+ <p>Pass the turn. Keep your last heart.</p>
  <p class="az-hint">Your party can see what you type in the answer box.</p>
  <form id="az-entry-form">
  <label for="az-nickname">Nickname</label><input id="az-nickname" maxlength="40" required autocomplete="nickname" placeholder="Your name">
@@ -48,7 +48,7 @@
  <button class="az-btn az-btn--bright" type="submit">Join party</button></div>
  <button class="az-btn" id="az-create" type="button">Host a party</button>
  </form>
- <details class="az-rules"><summary>How to play</summary><ul><li>Enter an answer on your turn to pass the fuse. The shared fuse keeps burning.</li><li>Valid answers can only be used once per prompt. Rare answers earn progress toward another heart.</li><li>If the fuse runs out on your turn, you lose a heart. Last rider with a heart wins.</li></ul></details>
+ <details class="az-rules"><summary>How to play</summary><ul><li>Enter a valid answer to pass play to the next rider. Every rider gets a fresh timer.</li><li>Valid answers can only be used once per prompt. Rare answers earn progress toward another heart.</li><li>If your time runs out, you lose a heart. Last rider with a heart wins.</li></ul></details>
  </section>
  <section class="az-lobby" hidden aria-label="Private room">
  <div class="az-ticket"><div><p class="az-kicker">Room code</p><strong id="az-room-code"></strong></div>
@@ -59,8 +59,8 @@
  </section>
  <section class="az-game" hidden aria-label="Party match">
  <div class="az-stage"><p class="az-kicker">CURRENT PROMPT</p><h3 id="az-prompt" tabindex="-1"></h3><p class="az-turn" aria-live="polite"></p></div>
- <div class="az-answer-dock"><div class="az-turn-controls" hidden><form id="az-guess" class="answer-form"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="az-turn-clock">–</span></div><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="az-speech-note"><button class="btn primary" type="submit">GO</button></form><div class="timer" aria-hidden="true"><span id="az-clock-bar"></span></div></div>
- <p id="az-speech-note" class="az-visually-hidden">Your party can see your answer as you type.</p><p class="az-connection" role="status" hidden></p><p class="az-event" role="status"></p><details id="az-used-panel"><summary class="az-answers-title">Already used</summary><ul class="az-answers" tabindex="0" aria-label="Answers already used"></ul></details><div class="az-match-status"></div></div>
+ <div class="az-answer-dock"><div class="az-turn-slot"><div class="az-turn-controls" hidden><form id="az-guess" class="answer-form"><label class="az-answer-label az-visually-hidden" for="az-answer">Your answer</label><div class="clock-dial" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"></circle><circle id="az-clock-ring" class="clock-progress" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="100"></circle></svg><span class="clock" id="az-turn-clock">–</span></div><input maxlength="160" id="az-answer" disabled placeholder="Type an answer…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="az-speech-note"><button class="btn primary" type="submit">GO</button></form><div class="timer" aria-hidden="true"><span id="az-clock-bar"></span></div></div><p class="az-waiting" role="status" hidden></p></div>
+ <p id="az-speech-note" class="az-visually-hidden">Your party can see your answer as you type.</p><p class="az-connection" role="status" hidden></p><p class="az-event az-visually-hidden" role="status"></p><details id="az-used-panel"><summary class="az-answers-title">Already used</summary><ul class="az-answers" tabindex="0" aria-label="Answers already used"></ul></details><div class="az-match-status"></div></div>
  </section>
  <section class="az-winner" hidden aria-label="Match result"><h3 id="az-winner-name"></h3><button id="az-rematch" class="az-btn az-btn--bright" type="button">Rematch</button></section>
  <ul class="az-players" aria-label="Riders" hidden></ul>
@@ -74,7 +74,7 @@
  const controls=['#az-create','#az-entry-form button[type=submit]','#az-start','#az-rematch','#az-settings-form button','#az-leave','#az-guess button'];
  const options=[
   ['lives','Starting hearts',1,5],['heartCap','Heart cap',1,9],['pointsPerHeart','Points per heart',100,2000],
-  ['seats','Seats',2,16],['minTurn','Minimum turn (seconds)',3,20],['fuseMin','Shortest fresh fuse',5,40],['fuseMax','Longest fresh fuse',5,60]
+  ['seats','Seats',2,16],['fuseMax','Seconds per turn',5,60]
  ];
  for(const [key,label,min,max] of options){
   const lab=document.createElement('label'),input=document.createElement('input');
@@ -94,14 +94,14 @@
  function schedule(){
   clearTimeout(pollId);if(!modal.open||!session)return;
   if(!navigator.onLine)return;
-  const boarding=Number(room?.boardingMs)||0;
-  const delay=document.hidden?2500:boarding>0?Math.max(120,Math.min(500,boarding+30)):isPlaying(room?.phase)?(room.speechEnabled&&!room.turnIsYou?530:900):1750;
+  const boarding=Number(room?.boardingMs)||0, strike=Number(room?.strikeMs)||0;
+  const delay=document.hidden?2500:boarding>0?Math.max(120,Math.min(500,boarding+30)):strike>0?Math.max(110,Math.min(390,strike+20)):isPlaying(room?.phase)?(room.speechEnabled&&!room.turnIsYou?530:900):1750;
   pollId=setTimeout(async()=>{await refresh();schedule()},delay);
  }
  function isPlaying(p){return ['playing','match','active'].includes(p)}
  function isFinished(p){return ['finished','over','ended'].includes(p)}
  function canAnswer(){
-  return modal.open&&isPlaying(room?.phase)&&!Number(room?.boardingMs)&&room.turnIsYou&&
+  return modal.open&&isPlaying(room?.phase)&&!Number(room?.boardingMs)&&!Number(room?.strikeMs)&&!impact&&room.turnIsYou&&
    navigator.onLine&&!syncing&&!dispatching&&Number(room.turnMs)>performance.now()-snapshotAt;
  }
  function syncAnswerControls(){
@@ -164,7 +164,7 @@
     }
    }
   }else lastCountdownDigit='';
-  if(isPlaying(room.phase)&&room.turnIsYou&&Number(room.turnSpanMs)>0){
+  if(isPlaying(room.phase)&&room.turnIsYou&&!Number(room.strikeMs)&&!impact&&Number(room.turnSpanMs)>0){
    const left=Math.max(0,Number(room.turnMs)-elapsed);
    const n=String(Math.ceil(left/1000));
    if(canCueLowFuse(left))globalThis.SanAztecAudio?.play('urgent',room.code+':'+room.match+':'+room.turnKey);
@@ -261,17 +261,16 @@
   const key=room.code+':'+room.match+':'+(ev.eventKey??room.turnKey);
   if(seenCue===key)return false;
   seenCue=key;
-  if(!isPlaying(phase)||!modal.open)return false;
+  if(!isPlaying(phase)||!modal.open||document.hidden)return false;
   if(motion.matches){globalThis.SanAztecAudio?.play('timeout',key);return false}
   clearTimeout(impactTimer);impact={name:ev.name};
   impactTimer=setTimeout(()=>{
    impact=null;if(!modal.open)return;
    if(ev.eliminated&&isFinished(room?.phase)&&!motion.matches&&!headingHome){
-    // Give the final fall its own beat before the result enters. Gameplay
-    // is already over on the server and no additional fuse is started.
+    // Reveal the winner only after the full visible strike.
     finishHold=room.code+':'+room.match;
     clearTimeout(finishHoldTimer);
-    finishHoldTimer=setTimeout(()=>{finishHold='';if(modal.open)render()},720);
+    finishHoldTimer=setTimeout(()=>{finishHold='';if(modal.open)render()},BOLT_MS+35);
    }
    render();
    if(ev.eliminated&&!headingHome){
@@ -282,7 +281,7 @@
      });
     }
    }
-  },410);
+  },STRIKE_WINDUP_MS);
   return true;
  }
  function render(){
@@ -306,7 +305,7 @@
   }
   q('.az-game').hidden=!inMatch||boarding;
   if(!inMatch||boarding){
-   q('.az-turn-controls').hidden=true;q('#az-answer').disabled=true;
+   q('.az-turn-controls').hidden=true;q('.az-waiting').hidden=true;q('#az-answer').disabled=true;
    if(draftTurn!==null){q('#az-answer').value='';draftTurn=null;clearSpeech()}
   }
   arena.classList.toggle('az-in-match',inMatch||finished);
@@ -329,7 +328,8 @@
   if(!room)return;
   const p=room.phase, me=room.players?.find(u=>u.you);
   const host=room.isHost??me?.host;
-  const mine=!boarding&&Boolean(room.turnIsYou??me?.active);
+  const striking=Boolean(Number(room.strikeMs)||impact);
+  const mine=!boarding&&!striking&&Boolean(room.turnIsYou??me?.active);
   const turn=room.players?.find(u=>u.active||u.turn);
   const settings=room.settings||{};
   if(p==='lobby'){
@@ -344,8 +344,12 @@
   if(isPlaying(p)){
    const began=!isPlaying(phase);
    const prompt=typeof room.prompt==='string'?room.prompt:room.prompt?.text || room.prompt?.prompt || '';
-   q('#az-prompt').textContent=prompt||(boarding?'Trolley dispatched…':'The arena is preparing…');
-   const label=boarding?'Riders are on their way to the arena.':mine?'Your turn':turn?.name?turn.name+' has the fuse':'Waiting for the next turn';
+   q('#az-prompt').textContent=prompt||(striking?(lastPrompt||'Lightning strike'):boarding?'Trolley dispatched…':'The arena is preparing…');
+   const label=boarding?'Riders are on their way to the arena.':mine?'Your turn':'';
+   const waiting=q('.az-waiting');
+   const waitingLabel=turn?.name&&!turn.you?'Waiting for '+turn.name+'’s answer':striking?'Next turn in a moment…':'Waiting for the next turn…';
+   if(waiting.textContent!==waitingLabel)waiting.textContent=waitingLabel;
+   waiting.hidden=boarding||mine;
    if(label!==lastSpeaker){q('.az-turn').textContent=label;lastSpeaker=label}
    const answer=q('#az-answer'),previous=!answer.disabled;
    const hadFocus=q('.az-turn-controls').contains(document.activeElement);
@@ -353,8 +357,8 @@
    answer.disabled=!mine;q('#az-guess button').disabled=dispatching||!mine;
    if(!mine&&hadFocus)q('#az-prompt').focus({preventScroll:true});
    const turnID=room.code+':'+room.match+':'+room.turnKey;
-   if(prompt!==lastPrompt||turnID!==draftTurn||(!mine&&previous)){
-    answer.value='';lastPrompt=prompt;draftTurn=turnID;clearSpeech();
+   if((!striking&&prompt!==lastPrompt)||turnID!==draftTurn||(!mine&&previous)){
+    answer.value='';answer.removeAttribute('aria-invalid');if(!striking)lastPrompt=prompt;draftTurn=turnID;clearSpeech();
    }
    syncAnswerControls();
    if(document.activeElement===panel||document.activeElement===document.body||document.activeElement?.matches('#az-prompt')||document.activeElement?.closest('[hidden]')){
@@ -541,7 +545,9 @@
    if(data.room)room=data.room;
    if(!data.ok){
     status(message(data.error,'That didn’t go through. Please try again.'));
-    if(action==='guess'&&['invalid_answer','duplicate_answer','That answer was not recognized. Try another.','That answer was already used on this prompt.'].includes(data.error))globalThis.SanAztecAudio?.play('deny',epoch);
+    if(action==='guess'&&['invalid_answer','duplicate_answer','That answer was not recognized. Try another.','That answer was already used on this prompt.'].includes(data.error)){
+     q('#az-answer').setAttribute('aria-invalid','true');globalThis.SanAztecAudio?.play('deny',epoch);
+    }
     return null;
    }
    if(action==='leave'){
@@ -600,7 +606,10 @@
   queuedSpeech=localSpeech={code:session?.code,turnKey:room.turnKey,speech:input.value.slice(0,160),seq:++speechSeq};
   renderSpeech();scheduleSpeech();
  }
- q('#az-answer').addEventListener('input',typing);
+ q('#az-answer').addEventListener('input',e=>{
+  if(e.currentTarget.hasAttribute('aria-invalid')){e.currentTarget.removeAttribute('aria-invalid');status('')}
+  typing(e);
+ });
  q('#az-answer').addEventListener('compositionend',typing);
  q('#az-guess').addEventListener('submit',async e=>{
   e.preventDefault();const input=q('#az-answer'),guess=input.value.trim();if(!guess||input.disabled||!canAnswer())return;

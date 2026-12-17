@@ -2,7 +2,7 @@
 (() => {
  'use strict';
  const media=window.matchMedia?.('(prefers-reduced-motion: reduce)');
- const DURATION=790, strikeAt=410, BOLT_DURATION=1330;
+ const DURATION=790, strikeAt=350, BOLT_DURATION=1500;
  const parts=Object.freeze([
   'step','legs','idle-arms','rig','rear-leg','front-leg','rear-foot','front-foot','tunic',
   'arm-back-b','arm-back-a','back-guard','back-cuff','back-fist','arm-lead-b','arm-lead-a','lead-guard','cuff','staff','shaft-shadow','shaft','tip','tip-edge','grip'
@@ -50,7 +50,7 @@
   if(!audio||audio.state!=='running'||!soundEnabled())return;
   try {
    const at=audio.currentTime+.005,output=audio.createGain();
-   output.gain.value=.31;output.connect(audio.destination);
+   output.gain.value=kind==='strike'?.39:.31;output.connect(audio.destination);
    function tone(type,hz,to,delay,level,decay){
     const o=audio.createOscillator(),g=audio.createGain(),t=at+delay;
     o.type=type;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(to,t+decay);
@@ -172,7 +172,7 @@
     const ms=now-start,t=clamp(ms/DURATION,0,1);
     if(t>=1){
      state.svg.remove();state.guardian.classList.remove('azg-moving');
-     state.end=setTimeout(()=>{if(active===state)stop()},Math.max(0,strikeAt+BOLT_DURATION-ms));
+     state.end=setTimeout(()=>{if(active===state)stop()},Math.max(0,(state.boltAt??strikeAt)+BOLT_DURATION-ms));
      return;
     }
     const [crouch,lift,bow,spread,raised,handSpread]=interpolate(t);
@@ -192,7 +192,7 @@
      else r['back-fist'].setAttribute('d',pixelRect(hand[0]-3,hand[1]-4,6,7));
     }
     if(ms>=strikeAt&&!state.flashed){
-     state.flashed=true;
+     state.flashed=true;state.boltAt=ms;
      state.bolt=makeBolt(guardian.parentElement,target,fallback);cue('strike');
     }
     state.raf=requestAnimationFrame(paint);

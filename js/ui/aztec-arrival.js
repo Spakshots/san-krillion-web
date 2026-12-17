@@ -1,7 +1,7 @@
 /* Synchronized arrival animation. The server owns boarding and the first fuse. */
 (() => {
  'use strict';
- const cutoff=3000,revealLead=175;
+ const cutoff=3000,revealLead=565,peelDuration=780,returnDuration=2150;
  const media=matchMedia('(prefers-reduced-motion: reduce)');
  let layer=null,active=null,raf=0,departing=null,arrivalCue=null,revealEdge=null,revealRaf=0;
  const art={Day:{plate:'world-day-clean.webp',sky:['#128ee0','#6fcfe2'],land:'#7e665e',grit:['#947a6f','#594e4b','#aa8a76','#68554f']},Sunset:{plate:'world-night-clean.webp',sky:['#693a7a','#f59a91'],land:'#65434b',grit:['#885c61','#4e3742','#ad7768','#76505a']},Night:{plate:'world-night-composed.webp',sky:['#0a1229','#24346a'],land:'#41293a',grit:['#614358','#301f31','#855b62','#4d3448']}};
@@ -84,8 +84,20 @@
   };
   frame.classList.add('az-arrival-destination');pulseCourtyard();
   globalThis.SanAztecAudio?.play('peel',active);
+  animatePeel(frame,false,()=>departing===frame,cleanup);
+ }
+ function animatePeel(frame,reverse,owns,done){
+  let completed=false;
+  const finish=()=>{
+   if(completed)return;
+   completed=true;
+   if(!owns())return;
+   cancelAnimationFrame(revealRaf);revealRaf=0;
+   revealEdge?.remove();revealEdge=null;frame.style.removeProperty('clip-path');
+   done();
+  };
   if(!globalThis.CSS?.supports?.('clip-path','polygon(0% 0%, 100% 0%, 100% 100%)')){
-   frame.addEventListener('animationend',cleanup,{once:true});setTimeout(cleanup,420);return;
+   frame.addEventListener('animationend',finish,{once:true});setTimeout(finish,peelDuration+70);return;
   }
   frame.classList.add('az-arrival-peel');
   const ns='http://www.w3.org/2000/svg';
@@ -106,11 +118,13 @@
   }));
   frame.after(edge);
   const heights=[0,9,22,34,48,61,75,86,94,100],offsets=[-9,8,1,-5,13,4,-8,7,-6];
-  const begun=performance.now(),duration=390;
+  const begun=performance.now();
   function peel(now){
-   if(departing!==frame)return;
-   const p=clamp((now-begun)/duration);
-   if(p>=1){cleanup();return;}
+   if(!owns())return;
+   const step=clamp((now-begun)/peelDuration);
+   if(step>=1){finish();return;}
+   // Sample the same edge, inlay, grit and opacity in the opposite order.
+   const p=reverse?1-step:step;
    const progress=1-Math.pow(1-p,1.34);
    const xs=offsets.map((offset,i)=>Math.round(clamp(-9+progress*122+Math.sin(Math.PI*p)*offset+(i%2),0,100)*2)/2);
    const poly=['100% 0%','100% 100%'];
@@ -131,7 +145,7 @@
   }
   peel(begun);
   // A backgrounded tab may lose its animation frame; never leave a blocker.
-  setTimeout(cleanup,500);
+  setTimeout(finish,peelDuration+110);
  }
  function cover(ctx,img,x,y,w,h){
   if(!ready(img))return;
@@ -198,16 +212,16 @@
   const view=compact?mobileView*mobileH/destH:w*450/destH;
   return {rail,anchor,destH,top,view,srcX:Math.round(clamp(540-view*.5,0,3392-view))};
  }
- function run(canvas,scenes,phase,started,initialElapsed,reverse=false){
+ function run(canvas,scenes,phase,started,initialElapsed,reverse=false,delay=0){
   const ctx=canvas.getContext('2d',{alpha:false});
 
   function frame(now){
    if(layer!==canvas&&departing!==canvas)return;
-   const t=now-started;
+   const t=now-started-delay;
    const elapsed=reverse?cutoff*(1-clamp((t-250)/1850)):initialElapsed+t;
    const p=clamp(elapsed/cutoff);
    canvas.dataset.sceneProgress=p.toFixed(3);
-   globalThis.SanAztecAudio?.travel(reverse?1-p:p,reverse);
+   if(t>=0)globalThis.SanAztecAudio?.travel(reverse?1-p:p,reverse);
    const cw=Math.max(1,innerWidth),ch=Math.max(1,innerHeight);
    const compact=matchMedia('(pointer:coarse) and (max-width:950px)').matches;
    const portrait=compact&&cw<=560&&ch>cw;
@@ -271,11 +285,13 @@
   canvas.className='az-arrival az-arrival-world az-arrival-return';
   canvas.dataset.palette=phase.toLowerCase();canvas.setAttribute('aria-hidden','true');
   modal.append(canvas);
-  run(canvas,scenes,phase,performance.now(),0,true);
+  run(canvas,scenes,phase,performance.now(),0,true,peelDuration);
+  globalThis.SanAztecAudio?.play('peel','return:'+performance.now());
+  animatePeel(canvas,true,()=>layer===canvas,()=>{});
   return new Promise(resolve=>setTimeout(()=>{
    if(layer===canvas){clear();globalThis.SanAztecAudio?.play('dock');}
    resolve();
-  },2150));
+  },peelDuration+returnDuration));
  }
  function update(room){
   const remaining=Number(room?.travelMs??room?.boardingMs)||0;
