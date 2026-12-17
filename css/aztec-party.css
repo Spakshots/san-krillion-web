@@ -190,3 +190,13 @@ body.az-standalone #az-arena:not(.az-layout){display:none}
 .az-answer-dock .timer{overflow:hidden}
 
 .az-guardian{transform-origin:50% 96%}
+
+/* Party speech stays attached to each rider, never to the viewport. */
+.az-seat.is-speaking{z-index:91!important}
+.az-seat.is-active.is-speaking{z-index:94!important}
+.az-speech{--az-word:#f4e8dc;position:absolute;left:50%;bottom:calc(100% + 4px);translate:-50% 0;z-index:2;width:max-content;max-width:min(26vw,144px);padding:2px;background:#906474;clip-path:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 4px) calc(100% - 3px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 3px),0 calc(100% - 3px),0 3px,4px 3px);color:var(--az-word);text-shadow:none}
+.az-speech-word{display:block;background:#211722;padding:.25rem .43rem;font:700 clamp(.72rem,1.35vw,1rem)/1.08 "Mesa Pixel",monospace;white-space:normal;overflow-wrap:anywhere}
+.az-speech.is-draft{background:#776372;--az-word:#f3e0d7}
+.az-speech.is-draft .az-speech-word::after{content:"";display:inline-block;background:currentColor;width:1px;height:.82em;margin-left:3px;vertical-align:-.03em;animation:az-draft-caret 850ms steps(1,end) infinite}
+@keyframes az-draft-caret{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.az-speech.is-draft .az-speech-word::after{animation:none}}
