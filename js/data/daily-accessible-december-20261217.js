@@ -42,7 +42,9 @@ const SAN_DECEMBER_ACCESSIBLE=(()=>{
  };
  const shopping=[
   {names:['Fashion Valley','Fashion Valley Mall'],points:10,source:'https://www.simon.com/mall/fashion-valley'},
-  {names:['Mission Valley Mall','Westfield Mission Valley','Mission Valley Shopping Center'],points:10,source:'https://localleasing.centennialrec.com/en/buildings/mission-valley'},
+  {names:['Mission Valley Mall','Westfield Mission Valley','Mission Valley Shopping Center','Mission Valley Center','Mission Valley Center East','The Valley','The Valley San Diego'],points:10,source:'https://localleasing.centennialrec.com/en/buildings/mission-valley'},
+  {names:['Hazard Center','Hazard Center Shopping Center'],points:30,source:'https://www.sdmts.com/hazard-center'},
+  {names:['Mission Valley West','Mission Valley Center West','Westfield Mission Valley West'],points:30,source:'https://sihiproperties.com/property/mission-valley-west/'},
   {names:['Westfield UTC Shopping Mall','Westfield UTC','UTC','UTC Mall'],points:10,source:'https://www.westfield.com/en/united-states/utc'},
   {names:['Westfield Plaza Bonita','Plaza Bonita','Plaza Bonita Mall'],points:10,source:'https://www.nationalcityca.gov/community/visitors/westfield-plaza-bonita-mall'},
   {names:['North County Mall','Mershops North County','North County Fair'],points:30,source:'https://www.northcountymall.com/location'}
