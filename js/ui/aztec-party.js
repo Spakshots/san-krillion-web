@@ -28,7 +28,7 @@
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const COUNTDOWN_MS=5000,STRIKE_WINDUP_MS=350,BOLT_MS=1500;
  const snapshotTransport=new WeakMap();const SLOW_SNAPSHOT_MS=350,MAX_ESTIMATED_AGE_MS=1000;
- let turnAnchor=null,timedSnapshot=null,snapshotAt=0,clockTicker=0,lastCountdownDigit='',prepClock=null,impact=null,impactTimer=0,seenCue='';
+ let guessHold=null,turnAnchor=null,timedSnapshot=null,snapshotAt=0,clockTicker=0,lastCountdownDigit='',prepClock=null,impact=null,impactTimer=0,seenCue='';
  let expiryProbe='',correction=null;
  let winCueTimer=0,seenWinCue='',focusedResultKey='',finishHold='',finishHoldTimer=0;
  let speechTimer=0,speechSending=false,queuedSpeech=null,localSpeech=null,speechSeq=Date.now();
@@ -111,7 +111,7 @@
   if(input.readOnly!==paused)input.readOnly=paused;
   if(button.disabled!==paused)button.disabled=paused;
   const connection=q('.az-connection');
-  const msg=!navigator.onLine?'Connection lost. Waiting to reconnect…':syncing?'Reconnecting to the party…':'';
+  const msg=!navigator.onLine?'Connection lost. Waiting to reconnect…':syncing?'Reconnecting to the party…':guessHold?'Checking answer…':'';
   if(connection.textContent!==msg)connection.textContent=msg;
   connection.hidden=!msg;
   if(correction&&(room?.turnKey!==correction.turnKey||room?.match!==correction.match||!room?.turnIsYou||
@@ -204,7 +204,7 @@
    }
   }else lastCountdownDigit='';
   const ticking=isPlaying(room.phase)&&!Number(room.boardingMs)&&!Number(room.strikeMs)&&!impact&&Number(room.turnSpanMs)>0;
-  const left=ticking?Math.max(0,Number(room.turnMs)-elapsed):0;
+  const left=ticking?(guessHold?.match===room.match&&guessHold?.turnKey===room.turnKey?guessHold.left:Math.max(0,Number(room.turnMs)-elapsed)):0;
   const digit=ticking?String(Math.ceil(left/1000)):'–';
   const ratio=ticking?Math.min(1,left/Number(room.turnSpanMs)):0;
   if(ticking&&canCueLowFuse(left))globalThis.SanAztecAudio?.play('urgent',room.code+':'+room.match+':'+room.turnKey);
@@ -328,11 +328,11 @@
    if(isPlaying(room?.phase)&&!Number(room.boardingMs)&&!Number(room.strikeMs)&&turnMs>0){
     const key=[room.code,room.match,room.turnKey].join(':');
     const timing=snapshotTransport.get(room);
-    // RTT is only an estimate of age. Leave healthy responses alone and never
-    // let another snapshot extend a deadline already established for this turn.
+    // Healthy responses leave the local deadline alone, except for a server-authored pause.
     const age=timing?.rtt>SLOW_SNAPSHOT_MS?Math.min(MAX_ESTIMATED_AGE_MS,(timing.rtt-SLOW_SNAPSHOT_MS)/2):0;
     const deadline=(timing?.received??now)+turnMs-age;
-    turnAnchor={key,end:turnAnchor?.key===key?Math.min(turnAnchor.end,deadline):deadline};
+    const pause=Number(room.clockPauseMs)||0;
+    turnAnchor={key,pause,end:turnAnchor?.key===key?Math.min(turnAnchor.end+Math.max(0,pause-turnAnchor.pause),deadline):deadline};
     snapshotAt=turnAnchor.end-turnMs;
    }else turnAnchor=null;
   }
@@ -585,6 +585,7 @@
  async function act(action,extra={}){
   if(dispatching||headingHome||(action==='guess'&&!canAnswer()))return null;
   const returnRide=action==='leave'&&(isPlaying(room?.phase)||isFinished(room?.phase));
+  if(action==='guess')guessHold={match:room.match,turnKey:room.turnKey,left:Math.max(0,Number(room.turnMs)-(performance.now()-snapshotAt))};
   dispatching=true;epoch++;activePoll?.abort();render();status('');
   try{
    const data=await req(action,extra);
@@ -614,7 +615,7 @@
    if(session){syncing=true;pendingSync=true;clearSpeech()}
    status('Couldn’t reach the party. Try again in a moment.');return null;
   }
-  finally{dispatching=false;render();schedule();resumeSync()}
+  finally{guessHold=null;dispatching=false;render();schedule();resumeSync()}
  }
  let joinAttempt=0;
  async function enter(action){
