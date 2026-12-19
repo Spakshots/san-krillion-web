@@ -1,6 +1,22 @@
 (function(scope){
 const DAY=86400000;
 function cityDate(now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(now)}
+// Route labels stay unchanged: the next labelled ride opens at 9 p.m. Pacific.
+const rolloverCutover = Date.parse('2026-12-20T05:00:00Z');
+const rolloverHour = new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',hourCycle:'h23'});
+function routeDate(now=new Date(),evening=true){
+ const day=cityDate(now);
+ return evening&&+now>=rolloverCutover&&Number(rolloverHour.format(now))>=21?shift(day,1):day;
+}
+function nextRouteReset(now=new Date(),evening=true){
+ const day=routeDate(now,evening);
+ let lo=+now,hi=lo+26*3600000;
+ while(hi-lo>1){
+  const mid=Math.floor((lo+hi)/2);
+  if(routeDate(new Date(mid),evening)===day)lo=mid;else hi=mid;
+ }
+ return hi;
+}
 function shift(d,n){return new Date(Date.parse(d+'T12:00:00Z')+n*DAY).toISOString().slice(0,10)}
 function number(d){return Math.max(1,1+Math.round((Date.parse(d)-Date.parse('2026-12-13'))/DAY))}
 const greek={α:'alpha',β:'beta',γ:'gamma',δ:'delta',ε:'epsilon',ζ:'zeta',η:'eta',θ:'theta',ι:'iota',κ:'kappa',λ:'lambda',μ:'mu',ν:'nu',ξ:'xi',ο:'omicron',π:'pi',ρ:'rho',σ:'sigma',ς:'sigma',τ:'tau',υ:'upsilon',φ:'phi',χ:'chi',ψ:'psi',ω:'omega'};
@@ -161,5 +177,5 @@ function starLight(seconds,id){
 function score(rows){return rows.reduce((s,r)=>s+r.points,0)}
 function streak(results,today){let day=results[today]?today:shift(today,-1),n=0;while(results[day]){n++;day=shift(day,-1)}return n}
 function summary(day,rows){return `San Krillion #${number(day)} · ${score(rows)}/700\n`+distanceLabel(distance(rows))+' from Hepner Hall\n'+rows.map(r=>badge(r.points).symbol).join('')+'\n7 stops · SDSU deep-cut trivia'}
-scope.Mesa={cityDate,shift,number,norm,dist,match,confirmShorthand,suggest,personNameSuggestions,surnameSuggestions:personNameSuggestions,tier,badge,rarity,TIERS,route,journeyRoute,questionRoute,rideDistance,distance,distanceLabel,sunAngle,skyWindow,starLight,score,streak,summary};
+scope.Mesa={cityDate,routeDate,nextRouteReset,shift,number,norm,dist,match,confirmShorthand,suggest,personNameSuggestions,surnameSuggestions:personNameSuggestions,tier,badge,rarity,TIERS,route,journeyRoute,questionRoute,rideDistance,distance,distanceLabel,sunAngle,skyWindow,starLight,score,streak,summary};
 })(typeof module==='object'?module.exports:globalThis);

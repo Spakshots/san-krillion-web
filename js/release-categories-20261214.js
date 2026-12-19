@@ -105,7 +105,7 @@ function livePracticeRoute(index,beta=housingReleaseEnabled(),faculty=facultyRel
  if(index===BETA_AFTER_CLASS_PACK)return faculty?{edition:SAN_FACULTY_PRACTICE_EDITION,ids:BETA_AFTER_CLASS.ids.slice()}:null;
  const date=SAN_SPRINT_PRACTICE_DATES[index-SAN_SPRINT_FIRST_PRACTICE];
  if(date){
-  if(date>=Mesa.cityDate())return null;
+  if(date>=today())return null;
   const ids=dailyQuestionIds(date,WEEK_BANK,true,SAN_SPRINT_DAY_EDITION);
   if(faculty){const pinned=CATEGORY_ROTATION.dates[date];return {edition:pinned?SAN_CATEGORY_PRACTICE_EDITION:SAN_FACULTY_PRACTICE_EDITION,ids:pinned?pinned.slice():FACULTY_BETA.apply(ids,date,index),date}}
   return {edition:beta&&SAN_BETA_HOUSING.route(ids)?SAN_BETA_PRACTICE_EDITION:SAN_SPRINT_EDITION,ids,date}
@@ -339,7 +339,7 @@ document.addEventListener('click',e=>{
  setTimeout(()=>{if(uiCueSerial===before)chime(fallbackCue)},0);
 },true);
 document.querySelector('#mesa-world').addEventListener('san-door-open',()=>chime('door-slide'));
-const today=()=>M.cityDate(), label=d=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(d+'T12:00:00Z'));
+const today=(now=new Date())=>M.routeDate(now,!isSanBeta()), label=d=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(d+'T12:00:00Z'));
 function flash(message){const t=$('#toast');t.textContent=message;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.textContent='',3200)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch{}}
 // iPadOS changes the visual viewport when its keyboard opens without
@@ -384,9 +384,8 @@ function mount(markup,navName='play',focus=true,scene=false){
  main.innerHTML=markup;syncRideKeyboard();if(focus){window.scrollTo(0,0);main.focus({preventScroll:true})}
 }
 function stop(){clearInterval(timer);timer=null}
-function midnightAfter(now){const start=+now,d=M.cityDate(now);let lo=start,hi=start+27*3600000;while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(M.cityDate(new Date(mid))===d)lo=mid;else hi=mid}return hi}
 let homeDay='',resetAt=0,playedEntrance=false,scoreRevisitTicket=false;
-function homeClock(){const target=$('#rollover');if(!target)return;const now=new Date(),day=M.cityDate(now);if(homeDay!==day){homeDay=day;resetAt=midnightAfter(now);if(target.dataset.day!==day){home(false);return}}const sec=Math.max(0,Math.round((resetAt-now)/1000));target.textContent='Next route in '+[Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(x=>String(x).padStart(2,'0')).join(':')}
+function homeClock(){const target=$('#rollover');if(!target)return;const now=new Date(),day=today(now);if(homeDay!==day){homeDay=day;resetAt=M.nextRouteReset(now,!isSanBeta());if(target.dataset.day!==day){home(false);return}}const sec=Math.max(0,Math.ceil((resetAt-now)/1000));target.textContent='Next route in '+[Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(x=>String(x).padStart(2,'0')).join(':')}
 function revealFirstArrival(view){
  function launch(){
   if(document.visibilityState==='hidden'&&view?.isConnected)return;
@@ -417,7 +416,7 @@ function home(focus=true){
  <div class="scene-title"><div class="scene-kicker">San Diego State edition</div><h1 class="selectable-wordmark">San Krillion</h1><p class="scene-description">Rarer answers take you farther.</p></div>
  <div class="scene-bottom"><form id="board-form" class="boarding"><button class="board-button${ready?' board-ready':''}" type="submit">${done?'View today’s score':pending?'Resume daily':'Begin Ride'}</button></form>
  <div class="scene-under"><button class="scene-how" data-go="choose-practice" aria-haspopup="dialog">Unlimited practice</button><button class="scene-how" data-go="help">How to play</button><button class="scene-how arrival-replay" id="hear-trolley" type="button" aria-label="Hear trolley: replay the arrival with sound"><span aria-hidden="true">♪</span> Hear trolley</button></div>
- <p class="scene-credits" id="rollover" data-day="${d}">New route at midnight Pacific.</p></div></section>`,'play',focus,true);
+ <p class="scene-credits" id="rollover" data-day="${d}">New route at ${isSanBeta()?'midnight':'9 p.m.'} Pacific.</p></div></section>`,'play',focus,true);
  if(scoreRideBack&&prefs.sound){const view=$('.title-screen');globalThis.SanAztecAudio?.scoreRide(travelMs,true,()=>view?.isConnected&&!$('#az-modal[open]'));}
  if(intro)revealFirstArrival($('.title-screen'));
  else if(returning)queueMicrotask(()=>globalThis.SanHomeReturn?.play());
@@ -433,7 +432,7 @@ function home(focus=true){
 }
 const practiceRoundDate=index=>SAN_SPRINT_PRACTICE_DATES[index-SAN_SPRINT_FIRST_PRACTICE];
 const practiceDateText=day=>new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
-function practiceDateUnlocked(index,day=M.cityDate()){
+function practiceDateUnlocked(index,day=today()){
  const date=practiceRoundDate(index);
  return !date||date<day;
 }
@@ -441,7 +440,7 @@ function pastReplayTicket(day){
  const saved=db.replayResults?.[day]||db.archiveResults?.[day];
  return saved?.rows?.length===7?saved:null;
 }
-function pastDailyDates(day=M.cityDate()){
+function pastDailyDates(day=today()){
  const dates=[];
  for(let date=M.shift(day,-1);date>=EPOCH;date=M.shift(date,-1))dates.push(date);
  return dates;
@@ -1211,7 +1210,7 @@ $('#dialog-body').addEventListener('click',e=>{
  if(key==='rider'){editRider();return}if(key==='help'||key==='sources'){go(key);return}
  dialog.close();go(key)
 });
-$('#help').onclick=()=>info('How to play','<p><strong>Think obscure, not incorrect.</strong> Each of seven prompts has a list of valid answers. A more obscure answer earns more points and sends the trolley farther from Hepner Hall. Each point moves you 5 meters on the same track.</p><ol><li>You have 25 seconds per stop in every mode.</li><li>Type one answer and lock it in. A wrong guess doesn’t deduct time. Retry while the round clock runs. Click or tap a spelling suggestion to use it, press Enter again to use the highlighted one, or keep typing.</li><li>Unlimited practice has ' + availablePracticePacks().length + ' standalone seven-question rounds. Past daily rides unlock after midnight. Your replay compares with riders from that date. You can finish one replay per date on this browser. Expanded practice and older practice tickets are ranked separately. The daily picks seven distinct categories including professors. Everyone gets the same daily lineup; practice can shuffle the order. Scorecards compare the same round across all time. Your public username and score post automatically. Guesses stay on this browser. Only the first score for a round on this browser counts. Open a stop on your finished ticket to browse the answers and point values.</li></ol><p>Rarer answers move you farther. These are the ticket ranks:</p>'+rarityGuide());
+$('#help').onclick=()=>info('How to play','<p><strong>Think obscure, not incorrect.</strong> Each of seven prompts has a list of valid answers. A more obscure answer earns more points and sends the trolley farther from Hepner Hall. Each point moves you 5 meters on the same track.</p><ol><li>You have 25 seconds per stop in every mode.</li><li>Type one answer and lock it in. A wrong guess doesn’t deduct time. Retry while the round clock runs. Click or tap a spelling suggestion to use it, press Enter again to use the highlighted one, or keep typing.</li><li>Unlimited practice has ' + availablePracticePacks().length + ' standalone seven-question rounds. Past daily rides unlock at '+(isSanBeta()?'midnight':'9 p.m.')+' Pacific. Your replay compares with riders from that date. You can finish one replay per date on this browser. Expanded practice and older practice tickets are ranked separately. The daily picks seven distinct categories including professors. Everyone gets the same daily lineup; practice can shuffle the order. Scorecards compare the same round across all time. Your public username and score post automatically. Guesses stay on this browser. Only the first score for a round on this browser counts. Open a stop on your finished ticket to browse the answers and point values.</li></ol><p>Rarer answers move you farther. These are the ticket ranks:</p>'+rarityGuide());
 $('#sources').onclick=()=>info('Sources & scoring','<p>San Krillion is a fan-made game. Rarity points are editorial estimates, not player percentages. Only answers in the curated lists are scored. Common abbreviations and accents are accepted. Near-miss spellings get a confirmation choice. The Mesa Line is an imagined trolley route through San Diego. <a href="./assets/audio/CREDITS.txt" target="_blank" rel="noopener">Sound credit</a>.</p><ul><li><a href="https://caa.sdsu.edu/curriculum/university-catalog" target="_blank" rel="noopener">SDSU University Catalog</a></li><li><a href="https://as.sdsu.edu/union/pdfs/UnionFloorPlans.pdf" target="_blank" rel="noopener">Aztec Student Union floor plans</a></li><li><a href="'+S.map+'" target="_blank" rel="noopener">SDSU Campus Directory</a></li><li><a href="'+S.places+'" target="_blank" rel="noopener">SDSU campus landmarks</a></li><li><a href="'+S.halls+'" target="_blank" rel="noopener">SDSU housing communities</a></li><li><a href="'+S.sports+'" target="_blank" rel="noopener">SDSU athletics facilities</a></li><li><a href="https://goaztecs.com/sports/hall-of-fame/roster" target="_blank" rel="noopener">Aztec Hall of Fame</a></li><li><a href="https://www.sandiegosigmachi.org/about/honors-distinctions" target="_blank" rel="noopener">Sigma Chi alumni honors</a>, <a href="https://kappadelta.org/press-releases/kappa-delta-sorority-hosts-open-house-showcase-renovated-national-headquarters-and-museum/" target="_blank" rel="noopener">Kappa Delta honorees</a>, <a href="https://www.gammaphibeta.org/gpb/5f165ad7-3f06-4276-a8b0-7efa48343bab/Carnation-and-Honor-Roll" target="_blank" rel="noopener">Gamma Phi Beta honorees</a></li><li><a href="'+S.trolley+'" target="_blank" rel="noopener">SDSU Green Line guide</a></li></ul>');
 async function share(){
  const r=result;

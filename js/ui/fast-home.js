@@ -6,7 +6,7 @@
  if(!shell||!manifest)return;
  const credits=shell.querySelector('#rollover');
  const fromStorage=()=>{try{return JSON.parse(localStorage.getItem('mesa-rare-v2')||'{}')||{}}catch{return {}}};
- const user=fromStorage(), day=Mesa.cityDate();
+ const user=fromStorage(), day=Mesa.routeDate(new Date(),location.origin!=='https://spakshots.github.io');
  const done=!!user.results?.[day], resume=user.pending?.day===day;
  const board=shell.querySelector('.board-button');
  board.textContent=done?'View today’s score':resume?'Resume daily':'Begin Ride';
