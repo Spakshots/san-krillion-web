@@ -261,9 +261,34 @@ const depthIds=day=>{
  const faculty=day==='2026-12-17'&&ids?ids.map(id=>id==='daily-depth-faculty-1'?'verified-history-faculty':id):ids;
  return SAN_JANUARY_ACCESSIBLE.route(SAN_DECEMBER_ACCESSIBLE.route(faculty,day),day);
 };
+// Dec. 20 only: a distinct question and leaderboard for newly started rides.
+const adjustedDailyDate='2026-12-20', adjustedDailyId='dec20-sdsu-sports';
+const dec20Sports=(()=>{
+ const varsity='https://goaztecs.com/', clubs='https://arc.sdsu.edu/sportclubs/teams',
+  im='https://arc.sdsu.edu/intramurals/handbook', wake='https://arc.sdsu.edu/waterski/';
+ const rows=[
+  [10,varsity,'Football|American football','Basketball|Hoops|Men’s basketball|Women’s basketball','Soccer|Men’s soccer|Women’s soccer','Baseball','Volleyball|Indoor volleyball|Men’s volleyball|Women’s volleyball'],
+  [20,varsity,'Softball','Lacrosse|Lax|Men’s lacrosse|Women’s lacrosse','Tennis|Men’s tennis|Women’s tennis','Golf|Men’s golf|Women’s golf','Track and field|Track|Track & field','Swimming|Swim|Swimming and diving'],
+  [30,varsity,'Cross country|XC','Diving','Water polo|Men’s water polo|Women’s water polo'],
+  [20,clubs,'Beach volleyball|Sand volleyball','Dance|Dance team'],
+  [30,clubs,'Cycling|Biking','Ice hockey|Hockey','Rugby|Men’s rugby|Women’s rugby','Ultimate Frisbee|Ultimate|Frisbee|Men’s ultimate frisbee|Women’s ultimate frisbee','Surfing|Surf','Rowing|Crew'],
+  [60,clubs,'Skiing|Ski','Snowboarding|Snowboard','Triathlon'],
+  [60,wake,'Water skiing|Waterskiing|Waterski','Wakeboarding','Wakesurfing|Wake surfing'],
+  [20,im,'Pickleball','Flag football'],
+  [30,im,'Badminton','Dodgeball','Kickball'],
+  [60,im,'Futsal','Spikeball|Roundnet'],
+  [100,im,'Wiffle ball|Whiffle ball']
+ ];
+ return {id:adjustedDailyId,q:'Name a sport SDSU offers.',tag:'Aztec athletics',
+  note:'Varsity, sport clubs, and intramurals all count.',src:varsity,extraSources:[clubs,im,wake],
+  a:rows.flatMap(([points,source,...names])=>names.map(name=>({points,source,names:name.split('|')})))};
+})();
+const newDailyIds=(day,ids)=>!isSanBeta()&&day===adjustedDailyDate
+ ?ids.map(id=>id==='spring-wbb-letterwinners'?adjustedDailyId:id):ids;
 const dec16Scored=new Map();
 function checkedDepthQuestion(r,id){
  if(r.mode==='practice'||r.rarityEdition!==SAN_DAILY_DEPTH_EDITION)return undefined;
+ if(id===adjustedDailyId&&r.day===adjustedDailyDate)return dec20Sports;
  if(id==='verified-history-faculty')return {...dec15Question('dec15-any-sdsu-professor'),id,q:'Name an SDSU professor or lecturer, past or present.',note:'Current or former SDSU faculty count. Verified former instructors are worth more.'};
  if(r.day===DEC15_QUESTION_FIX){const q=dec15Question(id);if(q)return q;}
  const q=VERIFIED_DAILY_BANK.get(id)||scoredQuestion(WEEK_BANK.find(q=>q.id===id),{...r,rarityEdition:5});
@@ -546,7 +571,7 @@ function start(mode,day=today(),pick,facultyPreference){
    if(SAN_SPRINT.days[state.day])state.rarityEdition=SAN_BETA_DAILY_EDITION;
   }
   const deeper=depthIds(state.day);
-  if(deeper){state.routeIds=deeper.slice();state.rarityEdition=SAN_DAILY_DEPTH_EDITION;}
+  if(deeper){state.routeIds=newDailyIds(state.day,deeper).slice();state.rarityEdition=SAN_DAILY_DEPTH_EDITION;}
  }
  nextRound();MesaWorld.depart?.();chime('depart')
 }
@@ -786,6 +811,7 @@ function roundKey(r){
  if(!r?.tiered||r.mode==='dev-preview'||r.rows?.length!==7)return null;
  if(r.mode==='practice'&&[9,10].includes(r.edition))return null; // Keep beta faculty practice local until a fresh ranking namespace is enabled.
  if(r.mode==='practice')return Number.isInteger(r.pack)?'practice-'+(r.edition>=3?'v'+r.edition+'-':r.timedPractice?'v2-':'v1-')+(r.pack+1):null;
+ if(r.day===adjustedDailyDate&&r.rows.some(row=>row?.id===adjustedDailyId))return 'daily-v5-'+r.day;
  return r.day&&[2,3,4,5].includes(r.rarityEdition)?'daily-v'+r.rarityEdition+'-'+r.day:r.day||null;
 }
 function tokenKey(round){return scoreScope+'score-'+round}
