@@ -6,7 +6,7 @@ function browse(question,tier,query,limit=pageSize){
  const term=Mesa.norm(query);
  let catalog=cache.get(question);
  if(!catalog){
-  catalog=question.a.map(a=>({name:a.names[0],band:question.sprint?SAN_SPRINT.tier(a.points):Mesa.rarity(a.points),note:a.note||'',archive:!!a.archive,terms:[...a.names,a.note||''].map(Mesa.norm)}))
+  catalog=question.a.map(a=>({name:a.names[0],band:question.sealedTier?Mesa.badge(a.points):question.sprint?SAN_SPRINT.tier(a.points):Mesa.rarity(a.points),note:a.note||'',archive:!!a.archive,terms:[...a.names,a.note||''].map(Mesa.norm)}))
    .sort((a,b)=>b.band.points-a.band.points||a.name.localeCompare(b.name,'en',{numeric:true}));
   cache.set(question,catalog)
  }
@@ -17,7 +17,7 @@ function browse(question,tier,query,limit=pageSize){
 function counts(question){
  const totals=new Map();
  for(const answer of question.a){
-  const score=question.sprint?answer.points:Mesa.rarity(answer.points).points;
+  const score=question.sealedTier||question.sprint?answer.points:Mesa.rarity(answer.points).points;
   totals.set(score,(totals.get(score)||0)+1);
  }
  return totals

@@ -193,6 +193,31 @@ function scoredQuestion(q,r){
 'use strict';
 const M=Mesa,$=s=>document.querySelector(s),main=$('#main');
 const scoreApi=globalThis.SAN_SCORE_API||'./api/daily-comparison';
+// Dates only: prompts and answers are served by the authoritative release endpoint.
+const privateDailyDates=new Set(['2026-12-21']);
+const privateRoutes=new Map();
+const privateDaily=(mode,day)=>!isSanBeta()&&['daily','replay'].includes(mode)&&
+ privateDailyDates.has(day);
+function loadPrivateDaily(day){
+ if(privateRoutes.has(day))return privateRoutes.get(day);
+ const url=new URL('daily-route',new URL(scoreApi,location.href));
+ url.searchParams.set('day',day);
+ const job=(async()=>{
+  const reply=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
+  if(!reply.ok)throw Error('Daily unavailable');
+  const r=await reply.json(),tiers=new Set([10,20,30,60,85,100]);
+  if(r?.day!==day||r.round!==(privateDailyDates.has(day)?'daily-v5-'+day:day)||r.prompts?.length!==7||
+    new Set(r.prompts.map(q=>q?.id)).size!==7||new Set(r.prompts.map(q=>q?.category)).size!==7||
+    !r.prompts.some(q=>q.category==='Professors')||
+    !r.prompts.every(q=>typeof q?.id==='string'&&typeof q.category==='string'&&typeof q.q==='string'&&
+     Array.isArray(q.a)&&q.a.filter(a=>a?.points===100).length===1&&q.a.every(a=>tiers.has(a.points)&&
+      Array.isArray(a.names)&&a.names.length&&a.names.every(n=>typeof n==='string'&&n.trim()))))
+   throw Error('Invalid Daily route');
+  return {...r,prompts:r.prompts.map(q=>({...q,sealedTier:true}))};
+ })().catch(error=>{privateRoutes.delete(day);throw error});
+ privateRoutes.set(day,job);
+ return job;
+}
 const suggestionApi=new URL('suggestions',new URL(scoreApi,location.href)).href;
 const KEY='mesa-rare-v2', EPOCH='2026-12-13', DEPTH_DAY='2026-12-15', STOP_MS=25000;
 const VERIFIED_DAILY_BANK=new Map();
@@ -429,7 +454,9 @@ function revealFirstArrival(view){
  if(document.visibilityState==='hidden')document.addEventListener('visibilitychange',launch);
  else launch();
 }
+let latestRideIntent=0;
 function home(focus=true){
+ latestRideIntent++;
  stop();const scoreRideBack=scoreRevisitTicket&&!!main.querySelector('.run-ticket');
  scoreRevisitTicket=false;
  const travelMs=MesaWorld.to(0);const d=today(),done=db.results[d],pending=db.pending?.day===d,ready=!done&&!pending;
@@ -546,7 +573,10 @@ window.addEventListener('sk-first-rider-saved',e=>{
  const name=String(e.detail||'');if(!validRider(name))return;
  prefs.rider=name;prefs.call=name;save();
 });
-function start(mode,day=today(),pick,facultyPreference){
+async function start(mode,day=today(),pick,facultyPreference){
+ const intent=++latestRideIntent;
+ let manifest;
+ if(mode==='daily'&&day!==today())return home();
  if(mode==='replay'){
   if(!pastDailyDates().includes(day))return home();
   const record=pastReplayTicket(day);
@@ -555,15 +585,35 @@ function start(mode,day=today(),pick,facultyPreference){
  if(!(mode==='daily'&&db.results[day])&&!validRider(prefs.rider||'')){
   editRider(()=>start(mode,day,pick,facultyPreference));return
  }
- if(prefs.sound)MesaSfx.arm();stop();if(mode==='daily'&&db.results[day]){chime('advance');result={...db.results[day],tiered:!!db.results[day].tiered,mode,day};showResults(!!main.querySelector('#board-form'));return}
+ if(prefs.sound)MesaSfx.arm();
+ const oldPending=mode==='daily'&&db.pending?.day===day?db.pending:null;
+ const done=mode==='daily'?db.results[day]:null;
+ const legacyReplay=mode==='replay'&&db.results[day]&&!db.results[day].sealedRound;
+ if((privateDaily(mode,day)&&!oldPending&&!done&&!legacyReplay)||oldPending?.sealedRound){
+  flash('Loading Daily ride…');
+  try{
+   manifest=await loadPrivateDaily(day);
+   if(oldPending&&manifest.round!==oldPending.sealedRound)throw Error('Round mismatch');
+   if(intent!==latestRideIntent)return;
+  }catch{
+   if(intent===latestRideIntent)flash('Daily ride is unavailable. Try again in a moment.');
+   return;
+  }
+ }
+ if(intent!==latestRideIntent)return;
+ if(mode==='daily'&&day!==today())return home();
+ stop();if(mode==='daily'&&db.results[day]){chime('advance');result={...db.results[day],tiered:!!db.results[day].tiered,mode,day};showResults(!!main.querySelector('#board-form'));return}
  // Reset only unfinished copies of the replaced launch lineup. Completed tickets,
  // pending score submissions and date-keyed leaderboards remain untouched.
  if(mode==='daily'&&day===DEC15_QUESTION_FIX&&db.pending?.day===day&&db.pending.routeIds?.[0]==='topic-dec15-design-title'){
   db.pending=null;save();
  }
- if(mode==='daily'&&db.pending?.day===day){state=db.pending;if(!state.routeIds)state.routeIds=state.rarityEdition===SAN_DAILY_DEPTH_EDITION&&depthIds(state.day)?depthIds(state.day).slice():state.day<DEPTH_DAY?M.route(bankFor(state),state.seed).map(q=>q.id):dailyQuestionIds(state.day,bankFor(state),state.rarityEdition>=3,state.rarityEdition);if(!state.tiered){state.rows=state.rows.map(row=>row.points?{...row,points:M.rarity(row.points).points,examplePoints:M.rarity(row.examplePoints).points}:row);state.tiered=true;persist()}if(state.inTransit){nextRound();return}if(state.idx>=7){finish();return}MesaWorld.to(M.distance(state.rows));renderRound();return}
+ if(mode==='daily'&&db.pending?.day===day){state=db.pending;if(manifest)state.privatePrompts=manifest.prompts;if(!state.routeIds)state.routeIds=state.rarityEdition===SAN_DAILY_DEPTH_EDITION&&depthIds(state.day)?depthIds(state.day).slice():state.day<DEPTH_DAY?M.route(bankFor(state),state.seed).map(q=>q.id):dailyQuestionIds(state.day,bankFor(state),state.rarityEdition>=3,state.rarityEdition);if(!state.tiered){state.rows=state.rows.map(row=>row.points?{...row,points:M.rarity(row.points).points,examplePoints:M.rarity(row.examplePoints).points}:row);state.tiered=true;persist()}if(state.inTransit){nextRound();return}if(state.idx>=7){finish();return}MesaWorld.to(M.distance(state.rows));renderRound();return}
  state={mode,day,edition:mode==='practice'?SAN_RARITY_PRACTICE:undefined,rarityEdition:mode==='practice'?undefined:SAN_SPRINT.days[day]?betaHousingDailyEdition(day,SAN_SPRINT_DAY_EDITION):day>=SAN_RARITY_START?2:undefined,seed:mode==='practice'?String(Date.now()):day,idx:0,rows:[],deadline:null,reveal:false,inTransit:false,tiered:true};
- if(mode==='practice'){state.pack=practicePack(pick,facultyPreference);let round=livePracticeRoute(state.pack,undefined,facultyPreference);if(!round){state.pack=practicePack(0,facultyPreference);round=livePracticeRoute(state.pack,undefined,facultyPreference)}state.edition=round.edition;state.routeIds=shufflePracticeQuestions(round.ids)}
+ if(manifest){
+  state.sealedRound=manifest.round;state.privatePrompts=manifest.prompts;
+  state.routeIds=manifest.prompts.map(q=>q.id);
+ }else if(mode==='practice'){state.pack=practicePack(pick,facultyPreference);let round=livePracticeRoute(state.pack,undefined,facultyPreference);if(!round){state.pack=practicePack(0,facultyPreference);round=livePracticeRoute(state.pack,undefined,facultyPreference)}state.edition=round.edition;state.routeIds=shufflePracticeQuestions(round.ids)}
  else{
   state.routeIds=dailyQuestionIds(state.day,bankFor(state),true,state.rarityEdition);
   if(facultyReleaseEnabled()&&state.day>='2026-12-15'){
@@ -575,7 +625,7 @@ function start(mode,day=today(),pick,facultyPreference){
  }
  nextRound();MesaWorld.depart?.();chime('depart')
 }
-function persist(){if(state?.mode==='daily'){db.pending=state;save()}}
+function persist(){if(state?.mode==='daily'){const {privatePrompts,...saved}=state;db.pending=saved;save()}}
 function nextRound(focusInput=false){
  stop();if(state.idx>=7){finish();return}
  state.reveal=false;state.inTransit=false;state.deadline=Date.now()+STOP_MS;
@@ -612,6 +662,7 @@ function addCampusGathering(q,r){
  const patched={...q,a,extraSources:[...sources]};sharedCampusCache.set(q,patched);return patched;
 }
 function forQuestion(r,id){
+ if(r.sealedRound)return r.privatePrompts?.find(q=>q.id===id);
  const base=SanCollegeDining.enrich(SAN_GREEK_ALIASES.enrich(checkedDepthQuestion(r,id)||scoredQuestion(bankFor(r).find(q=>q.id===id),r)));
  const club=r.day==='2026-12-16'&&id==='sprint-club-association'?WEEK_BANK.find(v=>v.id==='week-student-clubs'):null;
  const enriched=SanVerifiedCampus.enrich(base,r,club);
@@ -792,18 +843,19 @@ function acceptCorrection(i){
  lock(suggestions[i],'answer',suggestions[i].names[0]);
 }
 function lock(a,reason='answer',guess=''){
- if(!state||state.reveal||state.inTransit)return;stop();const q=current(),hit=a?(q.sprint?SAN_SPRINT.tier(a.points):M.rarity(a.points)):M.badge(0);
+ if(!state||state.reveal||state.inTransit)return;stop();const q=current(),hit=a?(state.sealedRound?M.badge(a.points):q.sprint?SAN_SPRINT.tier(a.points):M.rarity(a.points)):M.badge(0);
  const from=M.score(state.rows);
- state.rows[state.idx]={id:q.id,answer:a?.names[0]||'',guess:a?guess:'',points:hit.points,reason};state.reveal=true;
+ state.rows[state.idx]={id:q.id,...(state.sealedRound?{prompt:q.q,category:q.category}:{}),answer:a?.names[0]||'',guess:a?guess:'',points:hit.points,reason};state.reveal=true;
  MesaWorld.feedback(hit.points,hit.color,from);MesaWorld.to(M.distance(state.rows));chime(a?'correct':'brake',hit.points);persist();renderRound()
 }
 function advance(){if(!state?.reveal||MesaWorld.isMoving())return;chime('advance');state.idx++;nextRound(true)}
 function finish(){
  stop();result={mode:state.mode,day:state.day,pack:state.pack,rows:state.rows.slice(),tiered:true,timedPractice:state.mode==='practice',edition:state.edition,rarityEdition:state.rarityEdition};
+ if(state.sealedRound){result.sealedRound=state.sealedRound;result.privatePrompts=state.privatePrompts}
  if(state.mode==='dev-preview'){showResults();return}
- if(state.mode==='daily'){db.results[state.day]={rows:result.rows,tiered:true,rarityEdition:state.rarityEdition};db.pending=null}
+ if(state.mode==='daily'){db.results[state.day]={rows:result.rows,tiered:true,rarityEdition:state.rarityEdition,sealedRound:state.sealedRound};db.pending=null}
  else if(state.mode==='practice'){const key=state.edition===SAN_CATEGORY_PRACTICE_EDITION?'practiceBetaCategoryResults':state.edition===SAN_FACULTY_PRACTICE_EDITION?'practiceBetaFacultyResults':state.edition===SAN_BETA_PRACTICE_EDITION?'practiceBetaHousingResults':state.edition===SAN_SPRINT_EDITION?'practiceBalanceResults':state.edition>=SAN_RARITY_PRACTICE?'practiceRarityResults':state.edition===4?'practiceRefreshResults':'practiceDepthResults';db[key]??={};db[key][state.pack]=result}
- else if(state.mode==='replay'){db.replayResults??={};result=db.replayResults[state.day]??=result;}
+ else if(state.mode==='replay'){db.replayResults??={};const {privatePrompts,...saved}=result;if(db.replayResults[state.day])result=db.replayResults[state.day];else db.replayResults[state.day]=saved;}
  else if(state.mode==='archive'&&!db.results[state.day]){db.archiveResults??={};db.archiveResults[state.day]=result}
  queueScore(result);save();showResults()
 }
@@ -811,6 +863,7 @@ function roundKey(r){
  if(!r?.tiered||r.mode==='dev-preview'||r.rows?.length!==7)return null;
  if(r.mode==='practice'&&[9,10].includes(r.edition))return null; // Keep beta faculty practice local until a fresh ranking namespace is enabled.
  if(r.mode==='practice')return Number.isInteger(r.pack)?'practice-'+(r.edition>=3?'v'+r.edition+'-':r.timedPractice?'v2-':'v1-')+(r.pack+1):null;
+ if(r.sealedRound&&[r.day,'daily-v5-'+r.day].includes(r.sealedRound))return r.sealedRound;
  if(r.day===adjustedDailyDate&&r.rows.some(row=>row?.id===adjustedDailyId))return 'daily-v5-'+r.day;
  return r.day&&[2,3,4,5].includes(r.rarityEdition)?'daily-v'+r.rarityEdition+'-'+r.day:r.day||null;
 }
@@ -856,13 +909,13 @@ function flushScores(){for(const round of Object.keys(db.scoreQueue||{}))submitQ
 function routeLog(r){
  const questions=bankFor(r);
  return `<ol class="simple-log" aria-label="Ranks by question">${r.rows.map((row,i)=>{
-  const q=checkedDepthQuestion(r,row.id)||questions.find(q=>q.id===row.id),band=questionTier(q,row.points),place=q?.tag||'Campus trivia';
+  const q=r.sealedRound?forQuestion(r,row.id):checkedDepthQuestion(r,row.id)||questions.find(q=>q.id===row.id),band=questionTier(q,row.points),place=q?.tag||row.category||'Campus trivia';
   const why=row.points?band.name:row.reason==='time'?'Timed out':'Skipped';
   const picked=row.points?answerLabel(row):row.reason==='time'?'Time expired':'No answer';
   return `<li style="--ink:${row.points?band.color:'#a5afc2'}">
    <details class="stop-entry" name="answer-stops" data-stop="${i}">
     <summary class="stop-summary"><span class="simple-log-number">${i+1}</span>
-     <span class="stop-copy"><span class="simple-log-question" title="${html(sanPlainPrompt(q?.q||place,r))}">${html(sanPlainPrompt(q?.q||place,r))}</span><span class="stop-guess">${html(picked)}</span></span>
+     <span class="stop-copy"><span class="simple-log-question" title="${html(sanPlainPrompt(q?.q||row.prompt||place,r))}">${html(sanPlainPrompt(q?.q||row.prompt||place,r))}</span><span class="stop-guess">${html(picked)}</span></span>
      <span class="simple-log-tier">${row.points?MesaEmblems.icon(band.points):''}${why}</span><strong class="stop-points">+${row.points}</strong></summary>
     <div class="score-disclosure-body"><div class="answer-explorer" data-explorer></div></div>
    </details>
@@ -979,7 +1032,21 @@ function showResults(scoreRevisit=false){
  if(scoreRevisitTicket&&prefs.sound){const view=$('.simple-ticket');globalThis.SanAztecAudio?.scoreRide(travelMs,false,()=>view?.isConnected);}
  globalThis.SanCardPop?.play($('.simple-ticket'),'ticket');
  SanShareCard.warm();
- const prepareStop=details=>{const row=r.rows[Number(details.dataset.stop)];mountAnswerExplorer(details,forQuestion(r,row?.id))};
+ const prepareStop=async details=>{
+  const row=r.rows[Number(details.dataset.stop)];
+  if(r.sealedRound&&!r.privatePrompts){
+   try{
+    const route=await loadPrivateDaily(r.day);
+    if(route.round!==r.sealedRound||!details.isConnected||!details.open)return;
+    r.privatePrompts=route.prompts;
+   }catch{
+    const el=details.querySelector('[data-explorer]');
+    if(el)el.textContent='Answers unavailable. Close and reopen to retry.';
+    return;
+   }
+  }
+  mountAnswerExplorer(details,forQuestion(r,row?.id))
+ };
  for(const details of main.querySelectorAll('.stop-entry'))details.addEventListener('toggle',()=>{if(details.open)prepareStop(details)});
  animateScoreDisclosures($('.simple-ticket'),prepareStop);
  if($('#compare-result'))renderComparison(r,n)
