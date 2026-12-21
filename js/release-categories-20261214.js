@@ -1299,7 +1299,7 @@ $('#menu').onclick=()=>showMenu();
 $('#dialog-body').addEventListener('click',e=>{
  const b=e.target.closest('[data-menu]');if(!b)return;const key=b.dataset.menu;
  if(key==='sound'){prefs.sound=!prefs.sound;prefs.soundMode=prefs.sound?'on':'off';save();b.textContent='Sound: '+(prefs.sound?'On':'Off');b.setAttribute('aria-pressed',prefs.sound);if(prefs.sound)chime('preview');return}
- if(key==='dnd'){location.assign('/dnd/');return}
+ if(key==='dnd'){location.assign('https://dnd.sankrillion.com/');return}
  if(key==='dev'){showDeveloperStats();return}
  if(key==='rider'){editRider();return}if(key==='help'||key==='sources'){go(key);return}
  dialog.close();go(key)
