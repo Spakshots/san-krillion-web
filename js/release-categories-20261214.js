@@ -194,7 +194,7 @@ function scoredQuestion(q,r){
 const M=Mesa,$=s=>document.querySelector(s),main=$('#main');
 const scoreApi=globalThis.SAN_SCORE_API||'./api/daily-comparison';
 // Dates only: prompts and answers are served by the authoritative release endpoint.
-const privateDailyDates=new Set(['2026-12-21']);
+const privateDailyDates=new Set(['2026-12-21','2026-12-23','2026-12-24','2026-12-25','2026-12-26','2026-12-27','2026-12-28','2026-12-29','2026-12-30','2026-12-31']);
 const privateRoutes=new Map();
 const privateDaily=(mode,day)=>!isSanBeta()&&['daily','replay'].includes(mode)&&
  privateDailyDates.has(day);
